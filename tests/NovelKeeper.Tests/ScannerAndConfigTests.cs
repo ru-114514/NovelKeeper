@@ -255,3 +255,24 @@ public sealed class EgsConfigFileTests : IDisposable
         Assert.Contains("ReviewFields", File.ReadAllText(File_)); // 新しい項目が追記されている
     }
 }
+
+/// <summary>タイトルの版の表示（開発用のビルドは「開発版」とコミットを出して、普段使いの exe と見分けられるようにする）</summary>
+public class AppVersionTests
+{
+    [Fact]
+    public void Title_ShowsDevBuildAndCommit_OnlyForDevBuild()
+    {
+        Assert.Equal("NovelKeeper 1.7.2 ― ノベルゲーム ランチャー", AppVersion.Title("1.7.2", "def4229", dev: false));
+        Assert.Equal("NovelKeeper 1.7.2 開発版（def4229） ― ノベルゲーム ランチャー", AppVersion.Title("1.7.2", "def4229", dev: true));
+        Assert.Equal("NovelKeeper 1.7.2 開発版 ― ノベルゲーム ランチャー", AppVersion.Title("1.7.2", null, dev: true));
+    }
+
+    [Theory]
+    [InlineData("1.7.2+0fcbb9d5829b26cf76d8dde5dc08336dbe68e538", "0fcbb9d")]
+    [InlineData("1.7.2+abc", "abc")]
+    [InlineData("1.7.2", null)]
+    [InlineData("1.7.2+", null)]
+    [InlineData(null, null)]
+    public void CommitOf_TakesShortHashAfterPlus(string? informational, string? expected) =>
+        Assert.Equal(expected, AppVersion.CommitOf(informational));
+}

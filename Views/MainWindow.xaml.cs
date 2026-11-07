@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         InitInputHelpers();
         // タイトルにバージョンを表示（build.bat で指定したバージョン）
-        Title = $"NovelKeeper {AppVersion.Text} ― ノベルゲーム ランチャー";
+        Title = AppVersion.WindowTitle;
         _cfg = App.Config;
         AutoBackup.RunScheduled(_cfg);
         _db = new Database(AppPaths.Database);
