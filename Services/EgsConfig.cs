@@ -260,6 +260,15 @@ public class EgsConfig
         if (index == 0) ScoreItems = items; else if (index == 1) ScoreItems2 = items; else ScoreItems3 = items;
     }
 
+    /// <summary>
+    /// この版が知らない設定（新しい版で増えた項目）。読んだままの形で持っておき、保存するときにそのまま書き戻す。
+    /// 新しい版で使った設定ファイルを前の版で開いても、その設定が消えないようにする
+    /// </summary>
+    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, JsonElement>? ExtraFields { get; set; }
+
+    /// <summary>前の版にあって、いまはわざとなくした設定（知らない設定として残さず、保存するときに消す）</summary>
+    private static readonly string[] RetiredSettings = { "RequestIntervalMs" };
+
     public string ScoreTemplateName(int index) =>
         index < ScoreTemplateNames.Count && !string.IsNullOrWhiteSpace(ScoreTemplateNames[index])
             ? ScoreTemplateNames[index].Trim() : ScoreItemSettings.DefaultName(index);
@@ -394,6 +403,8 @@ public class EgsConfig
         nameof(ScoreColumn), nameof(ScoreField), nameof(ReviewFields), nameof(GamePageUrl),
         nameof(AutoBackupDir), nameof(PostBackImage), nameof(GameFolders), nameof(ShortcutFolders),
         nameof(AlwaysRunAsAdmin), nameof(AutoStart),
+        // この版が知らない設定は、中身を確かめられないので、バックアップからは取り込まない
+        nameof(ExtraFields),
     };
 
     /// <summary>
@@ -455,6 +466,7 @@ public class EgsConfig
     /// </summary>
     public void Save()
     {
+        foreach (var name in RetiredSettings) ExtraFields?.Remove(name);
         var tmp = FileName + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
         File.Move(tmp, FileName, overwrite: true);

@@ -357,4 +357,51 @@ public class ConfigCompatibilityTests
         Assert.False(item.Adjust);
         Assert.Null(ScoreItemRules.ValidateTemplate(old.ScoreItems));
     }
+
+    [Fact]
+    public void UnknownSettingsFromNewerVersion_AreKeptWhenSaved()
+    {
+        // 新しい版で増えた設定や、項目の欄（ここでは Future…）を、この版で開いて保存し直しても消さない
+        var dir = Path.Combine(Path.GetTempPath(), "nk_cfg_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "egs_config.json");
+            File.WriteAllText(path, """
+                { "FutureSetting": { "a": [1, 2] },
+                  "ScoreItems": [ { "Id": "g", "Name": "大", "FutureItem": "x",
+                                    "Children": [ { "Id": "c", "Name": "小", "Max": 100, "FutureChild": 5 } ] } ] }
+                """);
+            var cfg = EgsConfig.Load(path); // 読み込むときに保存し直す
+            cfg.Save();
+
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            Assert.Equal(2, root.GetProperty("FutureSetting").GetProperty("a")[1].GetInt32());
+            var group = root.GetProperty("ScoreItems")[0];
+            Assert.Equal("x", group.GetProperty("FutureItem").GetString());
+            Assert.Equal(5, group.GetProperty("Children")[0].GetProperty("FutureChild").GetInt32());
+            Assert.False(root.TryGetProperty("ExtraFields", out _)); // 入れ物の名前は書き出さない
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void CarryExtraFields_CopiesUnknownFieldsToRebuiltItemsById()
+    {
+        var oldItems = System.Text.Json.JsonSerializer.Deserialize<List<ScoreItem>>("""
+            [ { "Id": "g", "Name": "大", "FutureItem": 1, "Children": [ { "Id": "c", "Name": "小", "Max": 100, "FutureChild": 2 } ] } ]
+            """)!;
+        // 設定ウィンドウは項目を作り直して保存する（大項目と小項目を入れ替えても ID でつながる）
+        var rebuilt = new List<ScoreItem>
+        {
+            new() { Id = "c", Name = "小", Max = 50 },
+            new() { Id = "g", Name = "大", Children = [new() { Id = "n", Name = "新", Max = 50 }] },
+        };
+        ScoreItemRules.CarryExtraFields(oldItems, rebuilt);
+
+        Assert.Equal(2, rebuilt[0].ExtraFields!["FutureChild"].GetInt32());
+        Assert.Equal(1, rebuilt[1].ExtraFields!["FutureItem"].GetInt32());
+        Assert.Null(rebuilt[1].Children![0].ExtraFields); // 新しく作った項目には何も付けない
+    }
 }

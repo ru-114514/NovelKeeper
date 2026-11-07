@@ -27,8 +27,14 @@ public class ScoreCriteriaWindow : Window
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap, Foreground = ErrorBrush, Margin = new Thickness(0, 6, 0, 0) };
     private readonly Button _save = new() { Content = "保存", Padding = new Thickness(18, 4, 18, 4), Margin = new Thickness(0, 0, 6, 0), IsDefault = true };
 
-    /// <summary>保存したか（呼び出し側が、画面を更新するために見る）</summary>
-    public bool Changed { get; private set; }
+    private readonly TextBlock _savedNote = new() { Foreground = Brushes.ForestGreen, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+    /// <summary>設定を画面に写している最中か（そのあいだの変更は「未保存」に数えない）</summary>
+    private bool _loading;
+    /// <summary>保存していない変更があるか（閉じるときに確かめる）</summary>
+    private bool _dirty;
+
+    /// <summary>保存するたびに呼ぶ（ウィンドウは閉じないので、呼び出し側はここで画面を更新する）</summary>
+    public event Action? Saved;
 
     /// <param name="confirmDiscard">保存の直前に呼ぶ。詳細欄に未保存の変更があるとき、破棄してよいかを聞く（false なら保存しない）</param>
     public ScoreCriteriaWindow(Window owner, EgsConfig cfg, Func<List<Game>> getGames, Func<bool> confirmDiscard)
@@ -39,7 +45,15 @@ public class ScoreCriteriaWindow : Window
         Width = 660; Height = 700; MinWidth = 600; MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Content = BuildUi();
+        _loading = true;
         Refresh();
+        _loading = false;
+        Closing += (_, e) =>
+        {
+            if (_dirty && MessageBox.Show(this, "保存していない変更があります。破棄して閉じますか？", "任意評価基準",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                e.Cancel = true;
+        };
     }
 
     /// <summary>項目1行分。大項目の行は、下に小項目の行を持つ</summary>
@@ -95,9 +109,11 @@ public class ScoreCriteriaWindow : Window
         var bottom = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         var buttons = new WrapPanel();
         _save.Click += Save_Click;
-        var cancel = new Button { Content = "キャンセル", Padding = new Thickness(18, 4, 18, 4), IsCancel = true };
+        // 保存してもウィンドウは閉じない（ほかの基準のタブを続けて直せるように）。閉じるのは「閉じる」で
+        var close = new Button { Content = "閉じる", Padding = new Thickness(18, 4, 18, 4), IsCancel = true };
         buttons.Children.Add(_save);
-        buttons.Children.Add(cancel);
+        buttons.Children.Add(close);
+        buttons.Children.Add(_savedNote);
         bottom.Children.Add(buttons);
         bottom.Children.Add(_summary);
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -416,6 +432,11 @@ public class ScoreCriteriaWindow : Window
     /// <summary>保存できるかを確かめて、できない理由を下に出す</summary>
     private void UpdateState()
     {
+        if (!_loading)
+        {
+            _dirty = true;
+            _savedNote.Text = "";
+        }
         var bad = _editors.FirstOrDefault(e => ErrorOf(e) != null);
         if (bad != null)
         {
@@ -450,11 +471,16 @@ public class ScoreCriteriaWindow : Window
             return;
         if (!_confirmDiscard()) return;
 
-        for (var i = 0; i < drafts.Count; i++) _cfg.SetScoreItems(i, drafts[i]);
+        for (var i = 0; i < drafts.Count; i++)
+        {
+            ScoreItemRules.CarryExtraFields(_cfg.ScoreItemsOf(i), drafts[i]);
+            _cfg.SetScoreItems(i, drafts[i]);
+        }
         _cfg.ScoreTemplateNames = _editors.Select(x => x.NameBox.Text.Trim()).ToList();
         _cfg.ScoreItemsEnabled = _enabled.IsChecked == true;
         _cfg.Save();
-        Changed = true;
-        DialogResult = true;
+        _dirty = false;
+        Saved?.Invoke();
+        _savedNote.Text = $"保存しました（{DateTime.Now:HH:mm:ss}）";
     }
 }

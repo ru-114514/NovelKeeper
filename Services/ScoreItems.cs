@@ -26,6 +26,12 @@ public class ScoreItem
 
     /// <summary>小項目を持つ大項目か</summary>
     [JsonIgnore] public bool IsGroup => Children is { Count: > 0 };
+
+    /// <summary>
+    /// この版が知らない欄（新しい版で増えた欄）。読んだままの形で持っておき、保存するときにそのまま書き戻す。
+    /// 新しい版で作った設定を前の版で開いても、項目の中身が消えないようにする
+    /// </summary>
+    [JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? ExtraFields { get; set; }
 }
 
 /// <summary>点数を入れる欄1つ分（小項目、小項目のない項目、調整点）。Group は、小項目のときの大項目</summary>
@@ -116,6 +122,24 @@ public static class ScoreItemRules
         }
         return list;
     }
+
+    /// <summary>
+    /// 設定ウィンドウで作り直した項目に、元の項目が持っていた「この版が知らない欄」を ID でつないで写す
+    /// （新しい版で増えた欄を、前の版で基準を保存し直しても消さないため）
+    /// </summary>
+    public static void CarryExtraFields(IReadOnlyList<ScoreItem>? oldItems, IReadOnlyList<ScoreItem> newItems)
+    {
+        var old = new Dictionary<string, ScoreItem>();
+        foreach (var item in AllItemsOf(oldItems)) old.TryAdd(item.Id, item);
+        foreach (var item in AllItemsOf(newItems))
+            if (item.ExtraFields == null && old.TryGetValue(item.Id, out var o) && o.ExtraFields is { Count: > 0 })
+                item.ExtraFields = new Dictionary<string, System.Text.Json.JsonElement>(o.ExtraFields);
+    }
+
+    /// <summary>大項目と小項目をすべて並べる</summary>
+    private static IEnumerable<ScoreItem> AllItemsOf(IReadOnlyList<ScoreItem>? items) =>
+        (items ?? Array.Empty<ScoreItem>()).Where(i => i != null)
+            .SelectMany(i => new[] { i }.Concat(i.Children?.Where(c => c != null) ?? Enumerable.Empty<ScoreItem>()));
 
     /// <summary>100点の内訳になる欄（調整点を除く）</summary>
     public static List<ScoreField> Leaves(IReadOnlyList<ScoreItem>? items) => Fields(items).Where(f => !f.IsAdjust).ToList();

@@ -255,6 +255,23 @@ public class DataBackupTests : IDisposable
         Assert.Equal("{\"Theme\":\"Light\"}", File.ReadAllText(current));
     }
 
+    [Fact]
+    public void ImportConfig_UnknownSettings_KeepsCurrentOnes()
+    {
+        // この版が知らない設定は中身を確かめられないので、バックアップからは取り込まず、いまのものを残す
+        var imported = Path.Combine(_dir, "imported.json");
+        File.WriteAllText(imported, "{\"Theme\":\"Dark\",\"FutureUrl\":\"https://example.com/\"}");
+        var current = Path.Combine(_dir, "current.json");
+        File.WriteAllText(current, "{\"Theme\":\"Light\",\"FutureMine\":1}");
+
+        EgsConfig.Import(imported, current);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(current));
+        Assert.Equal("Dark", doc.RootElement.GetProperty("Theme").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("FutureUrl", out _));
+        Assert.Equal(1, doc.RootElement.GetProperty("FutureMine").GetInt32());
+    }
+
     /// <summary>
     /// 設定に文字や一覧の項目を増やしたら、取り込んでよいか（KeptOnImport に入れるか）を決めて、ここか KeptOnImport に書く。
     /// URL・パス・欄の名前が、知らないうちにバックアップから取り込めるようにならないように

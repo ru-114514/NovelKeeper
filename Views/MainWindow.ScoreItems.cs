@@ -49,12 +49,15 @@ public partial class MainWindow
     private void ScoreCriteria_Click(object sender, RoutedEventArgs e)
     {
         var win = new ScoreCriteriaWindow(this, _cfg, () => _db.GetAll(), ConfirmDiscardDetailForCriteria);
+        // 保存してもウィンドウは閉じないので、保存のたびに画面へ反映する
+        win.Saved += () =>
+        {
+            ApplyScoreItemSettings();
+            SyncScoreItemsCheck();
+            RefreshAfterScoreItemsChanged();
+            StatusText.Text = "任意評価基準を保存しました";
+        };
         win.ShowDialog();
-        if (!win.Changed) return;
-        ApplyScoreItemSettings();
-        SyncScoreItemsCheck();
-        RefreshAfterScoreItemsChanged();
-        StatusText.Text = "任意評価基準を保存しました";
     }
 
     /// <summary>基準を保存すると詳細欄を読み直すので、未保存の変更があれば破棄してよいか聞く</summary>
