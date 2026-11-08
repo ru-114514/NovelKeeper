@@ -29,6 +29,8 @@ internal sealed class SaleChart : DockPanel
     private readonly SaleStore _store;
     private readonly double _plotHeight;  // NaN なら、置かれた場所の高さに合わせる（拡大ウィンドウ）
     private readonly Canvas _canvas = new() { ClipToBounds = true };
+    // 記録のないストアは、グラフを描かずにこの1行だけにする（空のグラフで場所を取らないように）
+    private readonly TextBlock _empty = new() { Text = "記録なし", Opacity = 0.7, Margin = new Thickness(0, 0, 0, 2), Visibility = Visibility.Collapsed };
     private IReadOnlyList<SaleRow> _rows = Array.Empty<SaleRow>();
     private DateTime _now;
 
@@ -44,16 +46,24 @@ internal sealed class SaleChart : DockPanel
         };
         SetDock(head, Dock.Top);
         Children.Add(head);
+        SetDock(_empty, Dock.Top);
+        Children.Add(_empty);
         if (!double.IsNaN(plotHeight)) _canvas.Height = TopPad + plotHeight + BottomPad;
         Children.Add(_canvas);
         _canvas.SizeChanged += (_, _) => Draw();
     }
+
+    /// <summary>このストアに、グラフに描くセール（予定を除く）があるか</summary>
+    public bool HasData { get; private set; }
 
     /// <summary>表示するセールを替えて描き直す</summary>
     public void Update(IReadOnlyList<SaleRow> rows, DateTime now)
     {
         _rows = rows;
         _now = now;
+        HasData = rows.Any(r => r.Record.Store == _store && r.Phase != SalePhase.Upcoming);
+        _canvas.Visibility = HasData ? Visibility.Visible : Visibility.Collapsed;
+        _empty.Visibility = HasData ? Visibility.Collapsed : Visibility.Visible;
         Draw();
     }
 
@@ -252,5 +262,8 @@ internal sealed class SaleChartWindow : Window
         Title = $"セール情報のグラフ：{gameTitle}";
         _fanza.Update(rows, now);
         _dlsite.Update(rows, now);
+        // 記録のないストアは1行だけにして、記録のあるほうのグラフに高さを譲る
+        _root.RowDefinitions[0].Height = _fanza.HasData || !_dlsite.HasData ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        _root.RowDefinitions[1].Height = _dlsite.HasData || !_fanza.HasData ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
     }
 }
