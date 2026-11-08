@@ -228,9 +228,9 @@ public partial class SaleTabView : UserControl
         ListingText.Inlines.Clear();
         ListingText.Inlines.Add(new Run("取り扱い："));
         ListingText.Inlines.Add(StoreRun(SaleStore.Fanza));
-        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.Fanza)}　／　"));
+        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.Fanza, SaleStats.HadSales(rows, SaleStore.Fanza))}　／　"));
         ListingText.Inlines.Add(StoreRun(SaleStore.DLsite));
-        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.DLsite)}"));
+        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.DLsite, SaleStats.HadSales(rows, SaleStore.DLsite))}"));
         ListingText.Inlines.Add(new Run("　※批評空間の登録情報による") { FontSize = 11, Foreground = SaleLineBrush });
 
         // 補足：いちばん新しいセールが「ファイナルセール」などなら、販売終了の可能性を知らせる

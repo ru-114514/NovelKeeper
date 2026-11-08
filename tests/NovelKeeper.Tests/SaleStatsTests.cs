@@ -338,11 +338,40 @@ public class SaleStatsTests
     }
 
     [Fact]
-    public void Judge_NoListingAnywhere_NotHandled()
+    public void Judge_NoListingAnywhere_ButHadSales_NotHandled()
     {
+        // 過去にセールがあったのに、今はどちらのストアにも番号の登録がない → 取り扱いなし
         var j = SaleStats.Judge(RankCase(1, 1500, 70, onSale: false), Now, new SaleListing(StoreListing.None, StoreListing.None));
         Assert.Null(j.Rank);
         Assert.Equal("取り扱いなし", j.NoRankLabel);
+    }
+
+    [Fact]
+    public void Judge_NoListingAndNoSales_IsNotSaleTarget()
+    {
+        // 番号もセールの記録もない作品は、登録されていないだけのことが多い（例：催眠性指導。FANZA で買える）
+        // 取り扱いなしとは言い切れないので「過去セール非対象」
+        var j = SaleStats.Judge(new List<SaleRow>(), Now, new SaleListing(StoreListing.None, StoreListing.None));
+        Assert.Null(j.Rank);
+        Assert.Equal("過去セール非対象", j.NoRankLabel);
+    }
+
+    [Fact]
+    public void Judge_PackageOnly_EvenWithoutSales()
+    {
+        // FANZA の通販の登録は確かな手がかりなので、セールがなくても「パッケージ版のみ」
+        var j = SaleStats.Judge(new List<SaleRow>(), Now, new SaleListing(StoreListing.PackageOnly, StoreListing.None));
+        Assert.Equal("パッケージ版のみ", j.NoRankLabel);
+    }
+
+    [Theory]
+    [InlineData(StoreListing.Download, false, "ダウンロード版")]
+    [InlineData(StoreListing.PackageOnly, false, "パッケージ版のみ")]
+    [InlineData(StoreListing.None, true, "取り扱いなし")]   // セールがあったのに登録がない
+    [InlineData(StoreListing.None, false, "登録なし")]      // 登録されていないだけかもしれない
+    public void ListingLabel_DependsOnPastSales(StoreListing listing, bool hadSales, string expected)
+    {
+        Assert.Equal(expected, SaleStats.ListingLabel(listing, hadSales));
     }
 
     [Fact]

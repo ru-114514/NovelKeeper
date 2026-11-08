@@ -195,13 +195,19 @@ public static class SaleStats
     /// <summary>DLsite の取り扱い：番号があればダウンロード版</summary>
     public static StoreListing DLsiteListing(string? id) => string.IsNullOrWhiteSpace(id) ? StoreListing.None : StoreListing.Download;
 
-    /// <summary>取り扱いの表示（「ダウンロード版」「パッケージ版のみ」「取り扱いなし」）</summary>
-    public static string ListingLabel(StoreListing l) => l switch
+    /// <summary>
+    /// 取り扱いの表示。番号の登録がないとき、そのストアで過去にセールがあれば「取り扱いなし」（売っていたのに今はない）、
+    /// なければ「登録なし」（批評空間に登録されていないだけのことが多く、取り扱いがないとは言い切れない）
+    /// </summary>
+    public static string ListingLabel(StoreListing l, bool hadSales) => l switch
     {
         StoreListing.Download => "ダウンロード版",
         StoreListing.PackageOnly => "パッケージ版のみ",
-        _ => "取り扱いなし",
+        _ => hadSales ? "取り扱いなし" : "登録なし",
     };
+
+    /// <summary>そのストアで、過去（開催中を含む）にセールがあったか</summary>
+    public static bool HadSales(IReadOnlyList<SaleRow> rows, SaleStore store) => Held(rows).Any(r => r.Record.Store == store);
 
     /// <summary>
     /// 販売を終える前のセールらしいもの：ストアごとのいちばん新しいセール（予定を除く）のうち、
@@ -217,7 +223,9 @@ public static class SaleStats
 
     /// <summary>
     /// 取り扱いを考えた判定。上から順に：
-    /// 1. どちらのストアにもダウンロード版の登録がない → 「パッケージ版のみ」（FANZA の通販があれば）か「取り扱いなし」
+    /// 1. どちらのストアにもダウンロード版の登録がない
+    ///    → FANZA の通販の登録があれば「パッケージ版のみ」、過去にセールがあれば「取り扱いなし」（売っていたのに今は登録がない）、
+    ///      どちらでもなければ「過去セール非対象」（番号もセールもない作品は、登録されていないだけのことが多い）
     /// 2. ダウンロード版の登録があるストアで、セールが一度もない → 「過去セール非対象」
     /// 3. それ以外 → ダウンロード版の登録があるストアのセールだけで、ランクを決める
     /// </summary>
@@ -228,8 +236,11 @@ public static class SaleStats
         var stores = new[] { SaleStore.Fanza, SaleStore.DLsite }.Where(s => listing.For(s) == StoreListing.Download).ToList();
         if (stores.Count == 0)
         {
-            var label = listing.Fanza == StoreListing.PackageOnly ? "パッケージ版のみ" : "取り扱いなし";
-            return new(onSale, null, $"{phase}・どちらのストアにもダウンロード版の登録がない", label);
+            if (listing.Fanza == StoreListing.PackageOnly)
+                return new(onSale, null, $"{phase}・ダウンロード版の登録がなく、FANZA の通販（パッケージ版）だけ", "パッケージ版のみ");
+            if (Held(rows).Any())
+                return new(onSale, null, $"{phase}・過去にセールがあったが、今はどちらのストアにも登録がない", "取り扱いなし");
+            return new(onSale, null, $"{phase}・セールの記録なし（ストアの登録もないため、取り扱いは不明）", "過去セール非対象");
         }
         var usable = rows.Where(r => stores.Contains(r.Record.Store)).ToList();
         if (!Held(usable).Any())
