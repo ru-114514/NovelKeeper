@@ -9,12 +9,13 @@ namespace NovelKeeper.Views;
 
 /// <summary>
 /// セール情報のグラフ1つ分（1ストア）：横の軸は本当の日付の目盛りで、年・月の区切り線と見出しを付ける。
-/// 棒＝金額（開催した期間の幅）、折れ線＝割引率。置かれた場所の幅に合わせて、大きさが変わるたびに描き直す。
+/// 棒＝金額（開催した期間の幅）、折れ線＝割引率。金額の目盛りは 5,000円ごとで、最安値の高さに丸角の札「最安値 ○円」と点線を出す。
+/// 置かれた場所の幅に合わせて、大きさが変わるたびに描き直す。
 /// 位置の計算は SaleChartLayout に任せる（ここは描くだけ）
 /// </summary>
 internal sealed class SaleChart : DockPanel
 {
-    private const double LeftPad = 58;    // 金額の目盛り
+    private const double LeftPad = 124;   // 金額の目盛りと、最安値の札
     private const double RightPad = 40;   // 割引率の目盛り
     // 上：年の見出しの行（YearRow）＋「最安」「最高」の文字の行。下：月の見出しの行＋年の見出しの行。
     // どの文字も専用の行に置き、グラフの棒・線とも、ほかの文字とも重ならないようにする
@@ -95,10 +96,17 @@ internal sealed class SaleChart : DockPanel
         }
         AddLine(LeftPad, baseY, LeftPad + pw, baseY, SaleLineBrush, 1, 0.6);
 
-        // 目盛り：左は金額（0〜このストアの最高値）、右は割引率（0〜100%）
-        var (_, max) = SaleStats.PriceRange(_rows, _store);
-        AddText("0円", 0, baseY - 8, 10, LeftPad - 6, TextAlignment.Right);
-        if (max is int top) AddText($"{top:N0}円", 0, TopPad - 6, 10, LeftPad - 6, TextAlignment.Right);
+        // 目盛り：左は金額（5,000円ごと。上は最高値を 5,000円単位で切り上げた金額）、右は割引率（0〜100%）
+        var (min, max) = SaleStats.PriceRange(_rows, _store);
+        var top = SaleChartLayout.AxisTop(max ?? 0);
+        double PriceY(int price) => baseY - ph * price / top;
+        foreach (var tick in SaleChartLayout.PriceTicks(top))
+        {
+            var y = PriceY(tick);
+            if (tick > 0) AddLine(LeftPad, y, LeftPad + pw, y, SaleLineBrush, 0.6, 0.35); // 薄い横線（0円は軸の線）
+            if (min is int lo && SaleChartLayout.TickHiddenByMinBadge(tick, lo, top, ph)) continue; // 札を優先
+            AddText($"{tick:N0}円", 0, y - 7, 10, LeftPad - 6, TextAlignment.Right);
+        }
         AddText("100%", LeftPad + pw + 4, TopPad - 6, 10);
         AddText("0%", LeftPad + pw + 4, baseY - 8, 10);
 
@@ -123,8 +131,7 @@ internal sealed class SaleChart : DockPanel
         }
         foreach (var b in bars)
         {
-            if (max is not int mx || mx <= 0) break;
-            var bh = Math.Max(2, ph * b.Row.Price!.Value / mx);
+            var bh = Math.Max(2, ph * b.Row.Price!.Value / top);
             var bar = new Rectangle
             {
                 Width = b.Width, Height = bh, RadiusX = 1.5, RadiusY = 1.5, Opacity = 0.85,
@@ -141,13 +148,28 @@ internal sealed class SaleChart : DockPanel
         foreach (var pt in points)
             Place(new Ellipse { Width = 6, Height = 6, Fill = SaleLineBrush, IsHitTestVisible = false }, pt.X - 3, pt.Y - 3);
 
-        // 「最安」「最高」の文字（同じ年・同じ印は1つだけ）
-        if (max is int mx2 && mx2 > 0)
-            foreach (var b in bars.Where(b => b.Label != null))
+        // 「最安」の文字（同じ年に1つだけ。最高値は高さでわかるので文字なし）
+        foreach (var b in bars.Where(b => b.Label != null))
+        {
+            var bh = Math.Max(2, ph * b.Row.Price!.Value / top);
+            AddText(b.Label!, b.X + b.Width / 2 - 20, Math.Max(0, baseY - bh - 15), 10, 40, TextAlignment.Center, bold: true);
+        }
+
+        // 最安値の札：左の目盛りの欄の、最安値の高さに丸角の札。右へ点線を引き、どの棒かを目で追えるように
+        if (min is int low)
+        {
+            var y = PriceY(low);
+            AddLine(LeftPad - 2, y, LeftPad + pw, y, SaleBarStrongBrush, 1.2, 0.9, dashed: true);
+            var badge = new Border
             {
-                var bh = Math.Max(2, ph * b.Row.Price!.Value / mx2);
-                AddText(b.Label!, b.X + b.Width / 2 - 20, Math.Max(0, baseY - bh - 15), 10, 40, TextAlignment.Center, bold: true);
-            }
+                CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), BorderBrush = SaleBarStrongBrush,
+                Background = SaleBarStrongBrush, Padding = new Thickness(8, 1, 8, 2), IsHitTestVisible = false,
+                Child = new TextBlock { Text = $"最安値 {low:N0}円", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+            };
+            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var bw = badge.DesiredSize.Width;
+            Place(badge, Math.Max(0, LeftPad - 4 - bw), Math.Clamp(y - badge.DesiredSize.Height / 2, 0, h - badge.DesiredSize.Height));
+        }
     }
 
     private static string Tip(SaleRow r) =>
@@ -162,8 +184,12 @@ internal sealed class SaleChart : DockPanel
         _canvas.Children.Add(e);
     }
 
-    private void AddLine(double x1, double y1, double x2, double y2, Brush brush, double thickness, double opacity) =>
-        _canvas.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = thickness, Opacity = opacity, IsHitTestVisible = false });
+    private void AddLine(double x1, double y1, double x2, double y2, Brush brush, double thickness, double opacity, bool dashed = false)
+    {
+        var line = new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = thickness, Opacity = opacity, IsHitTestVisible = false };
+        if (dashed) line.StrokeDashArray = new DoubleCollection { 4, 3 };
+        _canvas.Children.Add(line);
+    }
 
     private void AddText(string text, double x, double y, double size, double width = double.NaN,
         TextAlignment align = TextAlignment.Left, bool bold = false, double opacity = 0.85) =>

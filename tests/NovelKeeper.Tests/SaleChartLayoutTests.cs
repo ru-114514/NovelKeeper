@@ -118,18 +118,19 @@ public class SaleChartLayoutTests
     }
 
     [Fact]
-    public void Bars_LabelsMinAndMax_OncePerYear()
+    public void Bars_MinAndMaxAreStrong_OnlyMinIsLabeled_OncePerYear()
     {
+        // 最安値・最高値の棒は濃い色。文字は「最安」だけ（最高値は高さでわかる）、同じ年に1つ
         var rows = Rows(
             R(SaleStore.Fanza, "2019-03-01", "2019-03-11", "1,000円"),
             R(SaleStore.Fanza, "2019-06-01", "2019-06-11", "1,000円"), // 同じ年の2回目の最安：文字なし
-            R(SaleStore.Fanza, "2019-09-01", "2019-09-11", "3,000円"),
+            R(SaleStore.Fanza, "2019-09-01", "2019-09-11", "3,000円"), // 最高：濃い色だが文字なし
             R(SaleStore.Fanza, "2020-03-01", "2020-03-11", "1,000円"), // 別の年：また「最安」
             R(SaleStore.Fanza, "2020-04-01", "2020-04-11", "2,000円"));
         var bars = SaleChartLayout.Bars(rows, SaleStore.Fanza, D("2019-01-01"), E, Left, Width)
             .OrderBy(b => b.Row.Record.Start).ToList();
 
-        Assert.Equal(new string?[] { "最安", null, "最高", "最安", null }, bars.Select(b => b.Label));
+        Assert.Equal(new string?[] { "最安", null, null, "最安", null }, bars.Select(b => b.Label));
         Assert.Equal(new[] { true, true, true, true, false }, bars.Select(b => b.Strong));
     }
 
@@ -142,6 +143,34 @@ public class SaleChartLayoutTests
             .OrderBy(b => b.Row.Record.Start).ToList();
         Assert.All(bars, b => Assert.True(b.Strong));
         Assert.Equal(new string?[] { "最安", null }, bars.Select(b => b.Label));
+    }
+
+    [Theory]
+    [InlineData(8800, 10000)]
+    [InlineData(10000, 10000)]
+    [InlineData(10001, 15000)]
+    [InlineData(3300, 5000)]   // 5,000円以下でも、上は 5,000円
+    [InlineData(0, 5000)]
+    public void AxisTop_RoundsMaxUpToFiveThousand(int max, int expected)
+    {
+        Assert.Equal(expected, SaleChartLayout.AxisTop(max));
+    }
+
+    [Fact]
+    public void PriceTicks_EveryFiveThousandFromZero()
+    {
+        Assert.Equal(new[] { 0, 5000, 10000 }, SaleChartLayout.PriceTicks(10000));
+        Assert.Equal(new[] { 0, 5000 }, SaleChartLayout.PriceTicks(5000));
+    }
+
+    [Theory]
+    [InlineData(5000, 4800, true)]    // 札（4,800円）と 5,000円の目盛りは、高さの差が 6.8px で重なる
+    [InlineData(5000, 4000, false)]   // 差が 34px なら重ならない
+    [InlineData(0, 300, true)]        // 0円の目盛りの近く
+    public void TickHiddenByMinBadge_WhenTooClose(int tick, int min, bool expected)
+    {
+        // 上 10,000円・グラフの高さ 170px（1,000円 = 17px）。札の高さの分（14px）より近い目盛りの金額は出さない
+        Assert.Equal(expected, SaleChartLayout.TickHiddenByMinBadge(tick, min, 10000, 170));
     }
 
     [Fact]

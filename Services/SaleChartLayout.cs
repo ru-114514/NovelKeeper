@@ -3,7 +3,7 @@ namespace NovelKeeper.Services;
 /// <summary>月の見出しの出し方（毎月／1・4・7・10 月だけ／出さない）</summary>
 public enum MonthLabelMode { EveryMonth, Quarterly, None }
 
-/// <summary>グラフの棒（または金額が読めないセールの枠）1つ分の、横の位置と幅。Label は「最安」「最高」の文字（なければ null）</summary>
+/// <summary>グラフの棒（または金額が読めないセールの枠）1つ分の、横の位置と幅。Label は「最安」の文字（なければ null）</summary>
 public record ChartBar(SaleRow Row, double X, double Width, bool Strong, string? Label);
 
 /// <summary>割引率の折れ線の点1つ分</summary>
@@ -17,6 +17,19 @@ public static class SaleChartLayout
 {
     private const double DaysPerMonth = 30.44;
     private const double MinBarWidth = 3;
+    private const int PriceStep = 5000;      // 金額の目盛りの間隔
+    private const double BadgeHeight = 14;   // 最安値の札と重ならないよう、これより近い目盛りの金額は出さない
+
+    /// <summary>金額の軸のいちばん上：最高値を 5,000円単位で切り上げた金額（5,000円以下なら 5,000円）</summary>
+    public static int AxisTop(int max) => Math.Max(1, (max + PriceStep - 1) / PriceStep) * PriceStep;
+
+    /// <summary>金額の目盛り：0円から軸のいちばん上まで、5,000円ごと</summary>
+    public static List<int> PriceTicks(int top) =>
+        Enumerable.Range(0, top / PriceStep + 1).Select(i => i * PriceStep).ToList();
+
+    /// <summary>目盛りの金額が、最安値の札と重なるか（重なるなら、目盛りの金額は出さずに札を優先する）</summary>
+    public static bool TickHiddenByMinBadge(int tick, int min, int top, double plotHeight) =>
+        top > 0 && Math.Abs(tick - min) * plotHeight / top < BadgeHeight;
 
     /// <summary>終了日（空なら開始日）</summary>
     public static DateTime EndOf(SaleRow r) => r.Record.End ?? r.Record.Start;
@@ -71,20 +84,19 @@ public static class SaleChartLayout
 
     /// <summary>
     /// そのストアの、金額の読めたセールの棒。高い棒を先に描けるよう、金額の高い順に並べる。
-    /// 最安値・最高値の棒は Strong。「最安」「最高」の文字は、同じ年（開始日の年）・同じ印で1つだけ（最安＝最高なら「最安」）
+    /// 最安値・最高値の棒は Strong。「最安」の文字は、同じ年（開始日の年）で1つだけ（最高値は高さでわかるので文字なし）
     /// </summary>
     public static List<ChartBar> Bars(IReadOnlyList<SaleRow> rows, SaleStore store, DateTime start, DateTime end, double left, double width)
     {
         var (min, max) = SaleStats.PriceRange(rows, store);
-        var labeled = new HashSet<(int Year, string Label)>();
+        var labeled = new HashSet<int>();
         var bars = new List<ChartBar>();
         foreach (var r in Held(rows, store).Where(r => r.Price != null).OrderBy(r => r.Record.Start))
         {
             var price = r.Price!.Value;
-            var mark = price == min ? "最安" : price == max ? "最高" : null;
-            var label = mark != null && labeled.Add((r.Record.Start.Year, mark)) ? mark : null;
+            var label = price == min && labeled.Add(r.Record.Start.Year) ? "最安" : null;
             var (x, w) = Span(r, start, end, left, width);
-            bars.Add(new ChartBar(r, x, w, mark != null, label));
+            bars.Add(new ChartBar(r, x, w, price == min || price == max, label));
         }
         return bars.OrderByDescending(b => b.Row.Price!.Value).ThenBy(b => b.Row.Record.Start).ToList();
     }
