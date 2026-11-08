@@ -369,6 +369,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         _floatWindow?.Hide();
         SummaryView.HideSummaryFloats();
+        SaleView.CloseChartWindowForTray();
         Hide();
         if (!_trayNotified)
         {

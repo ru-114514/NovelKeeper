@@ -48,6 +48,9 @@ public partial class SaleTabView : UserControl
         }
     }
 
+    /// <summary>メイン画面を通知領域にしまうとき、拡大ウィンドウも閉じる（Owner を隠しても、別ウィンドウは残るため）</summary>
+    internal void CloseChartWindowForTray() => _chartWindow?.Close();
+
     private void CloseChartWindow()
     {
         _shown = null;

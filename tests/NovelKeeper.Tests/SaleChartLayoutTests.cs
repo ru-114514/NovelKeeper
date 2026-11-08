@@ -54,6 +54,29 @@ public class SaleChartLayoutTests
         Assert.Equal(expected, SaleChartLayout.MonthLabels(pxPerMonth));
     }
 
+    [Theory]
+    [InlineData(48, 1)]
+    [InlineData(47.9, 2)]
+    [InlineData(24, 2)]
+    [InlineData(23.9, 5)]
+    [InlineData(5, 5)]
+    public void YearLabelStep_ThinsYearLabelsWhenNarrow(double pxPerYear, int expected)
+    {
+        // 「2019年」が重ならないよう、狭いときは2年ごと・5年ごとにする
+        Assert.Equal(expected, SaleChartLayout.YearLabelStep(pxPerYear));
+    }
+
+    [Theory]
+    [InlineData(MonthLabelMode.EveryMonth, 5, true)]
+    [InlineData(MonthLabelMode.Quarterly, 4, true)]
+    [InlineData(MonthLabelMode.Quarterly, 5, false)]
+    [InlineData(MonthLabelMode.None, 4, false)]
+    public void ShowsMonthLine_FollowsMonthLabels(MonthLabelMode mode, int month, bool expected)
+    {
+        // 月の見出しを出さない幅では、細い線も引かない（毎月の線が灰色のもやにならないように）
+        Assert.Equal(expected, SaleChartLayout.ShowsMonthLine(mode, month));
+    }
+
     [Fact]
     public void PixelsPerMonth_UsesAverageMonthLength()
     {

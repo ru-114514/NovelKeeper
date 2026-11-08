@@ -18,6 +18,7 @@ internal sealed class SaleChart : DockPanel
     private const double RightPad = 40;   // 割引率の目盛り
     private const double TopPad = 22;     // 年の見出し
     private const double BottomPad = 18;  // 月の見出し
+    private const double HitWidth = 10;   // マウスを乗せる場所の最低の幅
 
     private readonly SaleStore _store;
     private readonly double _plotHeight;  // NaN なら、置かれた場所の高さに合わせる（拡大ウィンドウ）
@@ -68,17 +69,19 @@ internal sealed class SaleChart : DockPanel
         double X(DateTime d) => SaleChartLayout.ToX(d, start, end, LeftPad, pw);
 
         // 年・月の区切り線と見出し
-        var mode = SaleChartLayout.MonthLabels(SaleChartLayout.PixelsPerMonth(start, end, pw));
+        var pxPerMonth = SaleChartLayout.PixelsPerMonth(start, end, pw);
+        var mode = SaleChartLayout.MonthLabels(pxPerMonth);
+        var yearStep = SaleChartLayout.YearLabelStep(pxPerMonth * 12); // 狭いときは年の見出しを間引いて、重ならないように
         for (var m = new DateTime(start.Year, start.Month, 1); m <= end; m = m.AddMonths(1))
         {
             var x = X(m);
             if (m.Month == 1)
             {
                 AddLine(x, TopPad - 6, x, baseY, SaleLineBrush, 1.2, 0.6);
-                AddText($"{m.Year}年", x + 3, 2, 11);
+                if ((m.Year - start.Year) % yearStep == 0) AddText($"{m.Year}年", x + 3, 2, 11);
             }
-            else AddLine(x, TopPad, x, baseY, SaleLineBrush, 1, 0.18);
-            if (mode == MonthLabelMode.EveryMonth || mode == MonthLabelMode.Quarterly && (m.Month - 1) % 3 == 0)
+            else if (SaleChartLayout.ShowsMonthLine(mode, m.Month)) AddLine(x, TopPad, x, baseY, SaleLineBrush, 1, 0.18);
+            if (SaleChartLayout.ShowsMonthLine(mode, m.Month))
                 AddText($"{m.Month}月", x + 2, baseY + 2, 10, opacity: 0.7);
         }
         AddLine(LeftPad, baseY, LeftPad + pw, baseY, SaleLineBrush, 1, 0.6);
@@ -103,6 +106,12 @@ internal sealed class SaleChart : DockPanel
 
         // 棒（高い棒を先に描き、低い棒をその上に。少し透けさせて、重なっても両方見えるように）
         var bars = SaleChartLayout.Bars(_rows, _store, start, end, LeftPad, pw);
+        // マウスを乗せる場所：短いセールの細い棒でも中身を見られるよう、棒の後ろに少し広い透明の当たり判定を置く
+        foreach (var b in bars.OrderBy(b => b.Row.Record.Start))
+        {
+            var hw = Math.Max(HitWidth, b.Width);
+            Place(new Rectangle { Width = hw, Height = ph, Fill = Brushes.Transparent, ToolTip = Tip(b.Row) }, b.X + b.Width / 2 - hw / 2, TopPad);
+        }
         foreach (var b in bars)
         {
             if (max is not int mx || mx <= 0) break;
@@ -177,7 +186,7 @@ internal sealed class SaleChartWindow : Window
         _root.Children.Add(_fanza);
         _root.Children.Add(_dlsite);
         Content = _root;
-        SetResourceReference(BackgroundProperty, SystemColors.WindowBrushKey);
+        ShowInTaskbar = false; // ほかの別ウィンドウと同じ（背景は指定せず、アプリのテーマに任せる）
 
         PreviewMouseWheel += (_, e) =>
         {

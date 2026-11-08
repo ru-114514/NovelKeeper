@@ -52,6 +52,13 @@ public static class SaleChartLayout
     public static MonthLabelMode MonthLabels(double pixelsPerMonth) =>
         pixelsPerMonth >= 28 ? MonthLabelMode.EveryMonth : pixelsPerMonth >= 10 ? MonthLabelMode.Quarterly : MonthLabelMode.None;
 
+    /// <summary>年の見出しを何年ごとに出すか（1年あたり 48px 以上で毎年、24px 以上で2年ごと、それ未満は5年ごと）。区切り線は毎年引く</summary>
+    public static int YearLabelStep(double pixelsPerYear) => pixelsPerYear >= 48 ? 1 : pixelsPerYear >= 24 ? 2 : 5;
+
+    /// <summary>その月（1〜12。1月は年の線なので別）に、細い月の区切り線を引くか（見出しと同じ基準で間引く）</summary>
+    public static bool ShowsMonthLine(MonthLabelMode mode, int month) =>
+        mode == MonthLabelMode.EveryMonth || mode == MonthLabelMode.Quarterly && (month - 1) % 3 == 0;
+
     private static IEnumerable<SaleRow> Held(IReadOnlyList<SaleRow> rows, SaleStore store) =>
         rows.Where(r => r.Phase != SalePhase.Upcoming && r.Record.Store == store);
 
