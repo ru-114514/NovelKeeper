@@ -163,7 +163,7 @@ public partial class SaleTabView : UserControl
         BundleText.Visibility = bundles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (bundles.Count > 0)
         {
-            BundleText.Inlines.Add(new Run("補足：まとめ買い対象作品あり") { FontWeight = FontWeights.Bold });
+            BundleText.Inlines.Add(new Run("補足：まとめ買い対象記録あり") { FontWeight = FontWeights.Bold });
             BundleText.Inlines.Add(new Run($"（直近1年で{bundles.Count}回。最近は "));
             var last = bundles[^1];
             BundleText.Inlines.Add(StoreRun(last.Record.Store));
