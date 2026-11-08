@@ -17,7 +17,7 @@ public record SaleRecord(SaleStore Store, string Name, DateTime Start, DateTime?
 public enum SalePhase { Past, Current, Upcoming }
 
 /// <summary>表の1行：セールと、その開催状況、記録から読み取った金額・割引率</summary>
-public record SaleRow(SaleRecord Record, SalePhase Phase, int? Price, int? Discount);
+public record SaleRow(SaleRecord Record, SalePhase Phase, int? Price, int? Discount, bool PointOnly = false);
 
 /// <summary>年ごとの開催回数（開始日の年で数える）</summary>
 public record YearCount(int Year, int Fanza, int DLsite, bool IsThisYear)
@@ -64,6 +64,7 @@ public static class SaleStats
     // まとめ買い（「10本で10,000円」など）は1本の値段ではないので読まない
     private static readonly Regex BundleRx = new(@"\d+\s*(本|点|作品)\s*で");
     // 販売を終える前のセールの名前（「最終日」「最終週」のような、ふつうのセールの言い回しは入れない）
+    private static readonly Regex PointRx = new(@"(ポイント|pt)\s*(還元|バック|付与)", RegexOptions.IgnoreCase);
     private static readonly Regex FinalSaleRx = new(@"ファイナルセール|最終セール|最終まとめ|販売終了|配信終了");
     private static readonly Regex PriceRx = new(@"([\d,]+)\s*円");
     // 直後に「ポイント」「pt」「還元」が付く % は値引きではないので除く
@@ -117,8 +118,19 @@ public static class SaleStats
                 : r.End is DateTime end && now < end ? SalePhase.Current
                 : SalePhase.Past;
             var read = ParseRecord(r.Content);
-            return new SaleRow(r, phase, read.Price, read.Discount);
+            return new SaleRow(r, phase, read.Price, read.Discount, IsPointOnly(r, read));
         }).ToList();
+
+    /// <summary>
+    /// ポイント還元だけのキャンペーンか：金額も割引率も読めず、記録か名前に「ポイント還元」「pt還元」などがあるもの。
+    /// 値引きではないので、回数・判定・グラフ・まとめには入れない（一覧にだけ残す）
+    /// </summary>
+    private static bool IsPointOnly(SaleRecord r, SaleReading read) =>
+        read.Price == null && read.Discount == null
+        && PointRx.IsMatch((r.Content + " " + r.Name).Normalize(NormalizationForm.FormKC));
+
+    /// <summary>回数・判定・グラフ・まとめに使う行（ポイント還元だけのキャンペーンを除く）</summary>
+    public static List<SaleRow> Counted(IEnumerable<SaleRow> rows) => rows.Where(r => !r.PointOnly).ToList();
 
     /// <summary>予定を除いた行（集計に使う）</summary>
     private static IEnumerable<SaleRow> Held(IEnumerable<SaleRow> rows) => rows.Where(r => r.Phase != SalePhase.Upcoming);

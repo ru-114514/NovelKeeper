@@ -213,8 +213,10 @@ public partial class SaleTabView : UserControl
     // 表示
     // ================================================================
 
-    private void Render(EgsGame game, List<SaleRow> rows, DateTime now, SaleListing listing)
+    private void Render(EgsGame game, List<SaleRow> all, DateTime now, SaleListing listing)
     {
+        // ポイント還元だけのキャンペーンは値引きではないので、一覧にだけ出し、ほかには入れない
+        var rows = SaleStats.Counted(all);
         ResultPanel.Visibility = Visibility.Visible;
         DetailPanel.Visibility = Visibility.Visible;
         ErrorText.Visibility = Visibility.Collapsed;
@@ -286,7 +288,7 @@ public partial class SaleTabView : UserControl
         _shown = (game.Title, rows, now);
         _chartWindow?.ShowSales(game.Title, rows, now); // 拡大ウィンドウを開いていれば、中身もこの作品にする
         RenderYears(SaleStats.CountByYear(rows, now));
-        RenderSales(rows);
+        RenderSales(all);
     }
 
     private void OpenEgsPage_Click(object sender, RoutedEventArgs e)
@@ -375,6 +377,7 @@ public partial class SaleTabView : UserControl
             {
                 var end = r.Record.End is DateTime e ? e.ToString("yyyy/MM/dd") : "";
                 var mark = r.Phase switch { SalePhase.Current => "（開催中）", SalePhase.Upcoming => "（予定）", _ => "" };
+                if (r.PointOnly) mark += "（ポイント還元のみ・回数に入れない）";
                 var period = Cell($"{r.Record.Start:yyyy/MM/dd}〜{end}{mark}", bold: r.Phase == SalePhase.Current);
                 var name = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 380 };
                 name.Inlines.Add(StoreRun(r.Record.Store));

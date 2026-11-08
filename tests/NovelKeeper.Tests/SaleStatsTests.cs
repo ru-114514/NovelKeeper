@@ -159,6 +159,35 @@ public class SaleStatsTests
         Assert.Equal(2090, s.MaxPrice);
     }
 
+    [Theory]
+    [InlineData("20%ポイント還元", "期間限定！20%ポイント還元祭 第3弾", true)]
+    [InlineData("23%ポイント還元", "セール", true)]
+    [InlineData("905pt還元", "セール", true)]
+    [InlineData("", "ポイント還元キャンペーン", true)]        // 記録が空でも、名前がポイント還元
+    [InlineData("2,106円 71%OFF", "ポイント還元もあるセール", false)] // 値引きが読めれば、ふつうのセール
+    [InlineData("1,250円", "セール", false)]
+    [InlineData("10本で10,000円", "まとめ買い", false)]       // まとめ買いは値引きとして数える
+    [InlineData("", "夏セール", false)]
+    public void Classify_MarksPointOnlyCampaigns(string content, string name, bool expected)
+    {
+        var row = Assert.Single(Rows(R(SaleStore.Fanza, "2023-04-18", "2023-04-25", content, name)));
+        Assert.Equal(expected, row.PointOnly);
+    }
+
+    [Fact]
+    public void Counted_ExcludesPointOnlyCampaigns()
+    {
+        // ポイント還元だけのキャンペーンは値引きではないので、回数・判定・グラフに入れない（一覧にだけ残す）
+        var rows = Rows(
+            R(SaleStore.Fanza, "2019-09-03", "2019-09-26", "2,106円 71%OFF"),
+            R(SaleStore.Fanza, "2023-04-18", "2023-04-25", "20%ポイント還元"),
+            R(SaleStore.Fanza, "2026-11-01", "2026-11-30", "23%ポイント還元")); // 開催中でも「セール期間中」にしない
+        var counted = SaleStats.Counted(rows);
+        Assert.Single(counted);
+        Assert.Equal(1, SaleStats.Summarize(counted, Now).TotalCount);
+        Assert.False(SaleStats.Judge(counted, Now).OnSale);
+    }
+
     [Fact]
     public void Summarize_CountsSalesInLastTwoYears()
     {
