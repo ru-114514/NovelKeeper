@@ -362,6 +362,39 @@ public partial class EgsClient
         return list.Distinct().ToList();
     }
 
+    /// <summary>作品の過去・開催中・予定のセール（FANZA・DLsite だけ）を取得する（SQL 1件）</summary>
+    public async Task<List<SaleRecord>> GetSalesAsync(int egsId) => ToSaleRecords(await QueryAsync(SalesSql(egsId)));
+
+    /// <summary>セールの取得の SQL（作品 ID は数値なので、そのまま埋め込む）</summary>
+    internal static string SalesSql(int egsId) =>
+        "SELECT c.store, c.name, c.start_timestamp, c.end_timestamp, cg.content " +
+        "FROM campaign_game cg JOIN campaignlist c ON c.id = cg.campaign " +
+        $"WHERE cg.game = {egsId} AND c.store IN (2, 176) " +
+        "ORDER BY c.start_timestamp";
+
+    /// <summary>SQL の結果の行をセールにする。知らないストア・開始日時が読めない行は捨てる</summary>
+    internal static List<SaleRecord> ToSaleRecords(IEnumerable<Dictionary<string, string>> rows)
+    {
+        var list = new List<SaleRecord>();
+        var skipped = 0;
+        foreach (var r in rows)
+        {
+            var storeOk = int.TryParse(r.GetValueOrDefault("store", ""), out var store) && Enum.IsDefined(typeof(SaleStore), store);
+            if (!storeOk || !TryTimestamp(r.GetValueOrDefault("start_timestamp", ""), out var start))
+            {
+                skipped++;
+                continue;
+            }
+            DateTime? end = TryTimestamp(r.GetValueOrDefault("end_timestamp", ""), out var e) ? e : null;
+            list.Add(new SaleRecord((SaleStore)store, r.GetValueOrDefault("name", ""), start, end, r.GetValueOrDefault("content", "")));
+        }
+        if (skipped > 0) Log.Warn($"セールの記録のうち {skipped} 件は、ストアか開始日時が読めないので使わなかった");
+        return list;
+    }
+
+    private static bool TryTimestamp(string s, out DateTime value) =>
+        DateTime.TryParse(s.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out value);
+
     /// <summary>SQLページに SELECT 文を送り、結果の表を「列名→値」の辞書のリストにする</summary>
     public async Task<List<Dictionary<string, string>>> QueryAsync(string sql)
     {

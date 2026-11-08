@@ -281,6 +281,62 @@ public class SaleStatsTests
         Assert.Contains("A 優先度高", j.Reason);
     }
 
+    // ================================================================
+    // 批評空間から取得した行の変換
+    // ================================================================
+
+    [Fact]
+    public void SalesSql_FiltersFanzaAndDLsite_ByGameId()
+    {
+        var sql = EgsClient.SalesSql(1347);
+        Assert.Contains("cg.game = 1347", sql);
+        Assert.Contains("c.store IN (2, 176)", sql);
+        Assert.Contains("ORDER BY c.start_timestamp", sql);
+    }
+
+    private static Dictionary<string, string> Row(string store, string name, string start, string end, string content) => new()
+    {
+        ["store"] = store, ["name"] = name, ["start_timestamp"] = start, ["end_timestamp"] = end, ["content"] = content,
+    };
+
+    [Fact]
+    public void ToSaleRecords_ConvertsRows()
+    {
+        var list = EgsClient.ToSaleRecords(new[]
+        {
+            Row("176", "ウィンターセール2019 第2弾", "2019-12-13 13:38:15.764003", "2019-12-30 10:00:00", "2,090円 50%OFF"),
+            Row("2", "冬の最大50%OFFセール", "2019-12-03 23:38:41", "", ""),
+        });
+
+        Assert.Equal(2, list.Count);
+        Assert.Equal(SaleStore.Fanza, list[0].Store);
+        Assert.Equal("ウィンターセール2019 第2弾", list[0].Name);
+        Assert.Equal(new DateTime(2019, 12, 13, 13, 38, 15), list[0].Start.AddTicks(-(list[0].Start.Ticks % TimeSpan.TicksPerSecond)));
+        Assert.Equal(new DateTime(2019, 12, 30, 10, 0, 0), list[0].End);
+        Assert.Equal("2,090円 50%OFF", list[0].Content);
+        Assert.Equal(SaleStore.DLsite, list[1].Store);
+        Assert.Null(list[1].End);
+    }
+
+    [Fact]
+    public void ToSaleRecords_SkipsUnknownStoreAndBadDate()
+    {
+        var list = EgsClient.ToSaleRecords(new[]
+        {
+            Row("3", "Gyutto のセール", "2020-01-01 00:00:00", "2020-01-10 00:00:00", ""),
+            Row("176", "日付なし", "", "", ""),
+            Row("2", "残る", "2020-02-01 00:00:00", "2020-02-10 00:00:00", ""),
+        });
+        Assert.Equal(new[] { "残る" }, list.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void SalesPage_MaintenanceHtml_Throws()
+    {
+        // メンテナンス画面などを「セール0件」と取り違えない（0件と見てしまうと「S 最優先」が出てしまう）
+        Assert.Throws<EgsException>(() => EgsClient.ParseResultTable("<html><body>ただいまメンテナンス中です</body></html>"));
+    }
+
     [Theory]
     [InlineData(SaleRank.S, "最優先")]
     [InlineData(SaleRank.A, "優先度高")]
