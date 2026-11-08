@@ -69,6 +69,8 @@ public partial class MainWindow : Window
         if (!App.StartInTray && !_cfg.WelcomeShown && CredentialStore.Load() == null)
             Loaded += (_, _) => ShowWelcome();
 
+        RestoreMainBounds(); // 前に閉じたときの位置と大きさ
+
         // Windows の起動時（--tray）は、画面を出さずに常駐する
         if (App.StartInTray)
         {
@@ -79,7 +81,7 @@ public partial class MainWindow : Window
             {
                 Hide();
                 ShowInTaskbar = true;
-                WindowState = WindowState.Normal;
+                WindowState = _cfg.MainMaximized ? WindowState.Maximized : WindowState.Normal;
             };
         }
 
@@ -360,6 +362,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        RememberMainBounds();
         if (_exiting || !_cfg.CloseToTray)
         {
             _exiting = true; // 本当に閉じる（Closed で計測中の記録を保存する）
@@ -368,6 +371,7 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
+        _cfg.Save(); // 画面の位置と大きさ
         _floatWindow?.Hide();
         SummaryView.HideSummaryFloats();
         SaleView.CloseChartWindowForTray();
@@ -378,6 +382,36 @@ public partial class MainWindow : Window
                 "プレイ時間の計測を続けます。終了するときは、このアイコンを右クリック →「終了」を選んでください。");
             _trayNotified = true;
         }
+    }
+
+    /// <summary>前に閉じたときの位置と大きさに戻す（画面に収まるように直す。位置が画面の外なら、まん中に開く）</summary>
+    private void RestoreMainBounds()
+    {
+        var screen = ViewHelpers.VirtualScreen();
+        if (WindowPlacement.FitSize(_cfg.MainWidth, _cfg.MainHeight, screen, 640, 400) is var (w, h))
+        {
+            Width = w;
+            Height = h;
+        }
+        if (WindowPlacement.IsOnScreen(_cfg.MainLeft, _cfg.MainTop, screen))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = _cfg.MainLeft!.Value;
+            Top = _cfg.MainTop!.Value;
+        }
+        if (_cfg.MainMaximized && !App.StartInTray) WindowState = WindowState.Maximized;
+    }
+
+    /// <summary>閉じるとき（常駐で隠すときも）に、今の位置と大きさを覚える（最大化・最小化中は、元の大きさを覚える）</summary>
+    private void RememberMainBounds()
+    {
+        var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (b.IsEmpty || !double.IsFinite(b.Width) || b.Width <= 0) return;
+        _cfg.MainLeft = b.Left;
+        _cfg.MainTop = b.Top;
+        _cfg.MainWidth = b.Width;
+        _cfg.MainHeight = b.Height;
+        _cfg.MainMaximized = WindowState == WindowState.Maximized;
     }
 
     private void ShowFromTray()

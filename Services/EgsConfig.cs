@@ -171,6 +171,13 @@ public class EgsConfig
     /// <summary>下に置いたときの高さ</summary>
     public double DetailHeight { get; set; } = 260;
     /// <summary>別ウィンドウにしたときの位置と大きさ（位置が null なら一覧の横に出す）</summary>
+    /// <summary>メイン画面の位置と大きさ（閉じたときのもの。null なら決まった大きさで画面のまん中に開く）。最大化していたかも覚える</summary>
+    public double? MainLeft { get; set; }
+    public double? MainTop { get; set; }
+    public double? MainWidth { get; set; }
+    public double? MainHeight { get; set; }
+    public bool MainMaximized { get; set; }
+
     public double? FloatLeft { get; set; }
     public double? FloatTop { get; set; }
     public double FloatWidth { get; set; } = 360;

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using NovelKeeper.Services;
 
 namespace NovelKeeper.Views;
 
@@ -55,6 +56,10 @@ internal static class ViewHelpers
         var m = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
         return m.Transform(new Point(p.X, p.Y));
     }
+
+    /// <summary>画面全体（すべてのモニターを合わせた範囲）。覚えておいたウィンドウの位置が画面の中かを確かめるときに使う</summary>
+    public static ScreenArea VirtualScreen() => new(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+        SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
 
     /// <summary>ブラウザで開く（http / https のときだけ）</summary>
     public static void OpenUrl(string url)

@@ -359,6 +359,18 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldConfigWithoutMainWindowBounds_UsesDefaultSize()
+    {
+        // メイン画面の大きさを覚える前の版の設定：何も覚えていない（画面の決まった大きさで開く）
+        var cfg = System.Text.Json.JsonSerializer.Deserialize<EgsConfig>("{}")!;
+        Assert.Null(cfg.MainLeft);
+        Assert.Null(cfg.MainTop);
+        Assert.Null(cfg.MainWidth);
+        Assert.Null(cfg.MainHeight);
+        Assert.False(cfg.MainMaximized);
+    }
+
+    [Fact]
     public void OldConfigWithoutAppZoom_IsHundredPercent()
     {
         // アプリの表示倍率を足す前の版の設定。範囲外の値は 60〜200% に収める

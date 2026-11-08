@@ -247,11 +247,7 @@ public partial class SummaryTabView
         // 位置が未設定、または画面の外（モニター構成が変わったなど）なら、画面の右寄りに少しずらして出す
         var left = s.Left ?? double.NaN;
         var top = s.Top ?? double.NaN;
-        var onScreen = !double.IsNaN(left) && !double.IsNaN(top) &&
-                       left > SystemParameters.VirtualScreenLeft - 50 &&
-                       top > SystemParameters.VirtualScreenTop - 50 &&
-                       left < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
-                       top < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
+        var onScreen = WindowPlacement.IsOnScreen(left, top, ViewHelpers.VirtualScreen());
         var owner = _host.Window;
         if (!onScreen)
         {

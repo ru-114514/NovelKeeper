@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using NovelKeeper.Services;
 using static NovelKeeper.Views.ViewHelpers;
 
 namespace NovelKeeper.Views;
@@ -144,11 +145,7 @@ public partial class MainWindow
         // 位置が未設定、または画面の外（モニター構成が変わったなど）なら、一覧の右寄りに出す
         var left = _cfg.FloatLeft ?? double.NaN;
         var top = _cfg.FloatTop ?? double.NaN;
-        var onScreen = !double.IsNaN(left) && !double.IsNaN(top) &&
-                       left > SystemParameters.VirtualScreenLeft - 50 &&
-                       top > SystemParameters.VirtualScreenTop - 50 &&
-                       left < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
-                       top < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
+        var onScreen = WindowPlacement.IsOnScreen(left, top, ViewHelpers.VirtualScreen());
         if (!onScreen)
         {
             left = Left + Math.Max(0, ActualWidth - w.Width - 40);
