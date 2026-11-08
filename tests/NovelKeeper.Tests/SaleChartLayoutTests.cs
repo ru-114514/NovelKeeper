@@ -55,14 +55,14 @@ public class SaleChartLayoutTests
     }
 
     [Theory]
-    [InlineData(48, 1)]
-    [InlineData(47.9, 2)]
-    [InlineData(24, 2)]
-    [InlineData(23.9, 5)]
+    [InlineData(60, 1)]
+    [InlineData(59.9, 2)]
+    [InlineData(32, 2)]
+    [InlineData(31.9, 5)]
     [InlineData(5, 5)]
     public void YearLabelStep_ThinsYearLabelsWhenNarrow(double pxPerYear, int expected)
     {
-        // 「2019年」が重ならないよう、狭いときは2年ごと・5年ごとにする
+        // 太字で大きめの「2019年」が重ならないよう、狭いときは2年ごと・5年ごとにする
         Assert.Equal(expected, SaleChartLayout.YearLabelStep(pxPerYear));
     }
 

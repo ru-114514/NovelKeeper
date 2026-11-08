@@ -16,8 +16,13 @@ internal sealed class SaleChart : DockPanel
 {
     private const double LeftPad = 58;    // 金額の目盛り
     private const double RightPad = 40;   // 割引率の目盛り
-    private const double TopPad = 22;     // 年の見出し
-    private const double BottomPad = 18;  // 月の見出し
+    // 上：年の見出しの行（YearRow）＋「最安」「最高」の文字の行。下：月の見出しの行＋年の見出しの行。
+    // どの文字も専用の行に置き、グラフの棒・線とも、ほかの文字とも重ならないようにする
+    private const double YearRow = 20;
+    private const double TopPad = YearRow + 16;
+    private const double MonthRow = 15;
+    private const double BottomPad = MonthRow + YearRow;
+    private const double YearFontSize = 13;
     private const double HitWidth = 10;   // マウスを乗せる場所の最低の幅
 
     private readonly SaleStore _store;
@@ -77,8 +82,12 @@ internal sealed class SaleChart : DockPanel
             var x = X(m);
             if (m.Month == 1)
             {
-                AddLine(x, TopPad - 6, x, baseY, SaleLineBrush, 1.2, 0.6);
-                if ((m.Year - start.Year) % yearStep == 0) AddText($"{m.Year}年", x + 3, 2, 11);
+                AddLine(x, 2, x, baseY + BottomPad - 2, SaleLineBrush, 1.2, 0.6); // 上下の年の見出しの行まで伸ばす
+                if ((m.Year - start.Year) % yearStep == 0)
+                {
+                    AddText($"{m.Year}年", x + 4, 1, YearFontSize, bold: true, opacity: 1);
+                    AddText($"{m.Year}年", x + 4, baseY + MonthRow + 1, YearFontSize, bold: true, opacity: 1);
+                }
             }
             else if (SaleChartLayout.ShowsMonthLine(mode, m.Month)) AddLine(x, TopPad, x, baseY, SaleLineBrush, 1, 0.18);
             if (SaleChartLayout.ShowsMonthLine(mode, m.Month))

@@ -196,13 +196,19 @@ public partial class PostTabView : UserControl
     {
         _postFit = false;
         SetPostZoom(1);
+        ShowPostZoomStatus();
     }
 
     private void PostFit_Click(object sender, RoutedEventArgs e)
     {
         _postFit = true;
         SetPostZoom(PostFitZoom());
+        ShowPostZoomStatus();
     }
+
+    /// <summary>操作して変えたプレビューの倍率を、画面の下の欄にも出す（タブ全体の倍率の表示が残ったままにならないように）</summary>
+    private void ShowPostZoomStatus() =>
+        _host.SetStatus($"プレビューの表示倍率：{PostZoomText.Text}（出力する画像の大きさは変わらない。Ctrl＋0 で 100% に戻す）");
 
     /// <summary>Ctrl＋ホイールで、表示を拡大・縮小する（出力する画像の大きさは変わらない）</summary>
     private void PostScroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
@@ -210,6 +216,7 @@ public partial class PostTabView : UserControl
         if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == 0) return;
         _postFit = false;
         SetPostZoom(_postZoom * (e.Delta > 0 ? 1.1 : 1 / 1.1));
+        ShowPostZoomStatus();
         e.Handled = true;
     }
 
