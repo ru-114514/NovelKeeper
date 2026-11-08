@@ -303,6 +303,9 @@ public class EgsConfig
     /// <summary>一覧の表示倍率（1.0 = 100%）。Ctrl＋マウスホイールで変更</summary>
     public double ListZoom { get; set; } = 1.0;
 
+    /// <summary>一覧以外のタブの表示倍率（タブの名前 → 倍率。Ctrl＋マウスホイールで変更。書いていないタブは 100%）。読むときは TabZoomRules.Get を通す</summary>
+    public Dictionary<string, double>? TabZoom { get; set; } = new();
+
     // ---- 見た目 ----
     /// <summary>テーマ："Dark"（ダーク）/ "Light"（ライト）/ "System"（PCの設定に合わせる）</summary>
     public string Theme { get; set; } = "Dark";

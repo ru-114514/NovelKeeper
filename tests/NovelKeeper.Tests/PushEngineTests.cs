@@ -359,6 +359,17 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldConfigWithoutTabZoom_IsAllHundredPercent()
+    {
+        // タブごとの表示倍率を足す前の版の設定、または壊れて null になった設定
+        foreach (var json in new[] { "{}", """{ "TabZoom": null }""" })
+        {
+            var cfg = System.Text.Json.JsonSerializer.Deserialize<EgsConfig>(json)!;
+            Assert.Equal(1.0, TabZoomRules.Get(cfg.TabZoom, "SaleTab"));
+        }
+    }
+
+    [Fact]
     public void UnknownSettingsFromNewerVersion_AreKeptWhenSaved()
     {
         // 新しい版で増えた設定や、項目の欄（ここでは Future…）を、この版で開いて保存し直しても消さない

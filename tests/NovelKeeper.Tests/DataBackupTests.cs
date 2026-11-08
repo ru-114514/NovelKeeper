@@ -284,7 +284,7 @@ public class DataBackupTests : IDisposable
             "SortKeys", "SortPresets", "BacklogExcludedIds", "BacklogSnapshots", "NextPickFilter", "NextPickPresets", "DetailPosition",
             "SummaryPanels", "ColumnWidths", "Columns", "PostLayout", "PostBackColor", "PostCardColor", "PostFontFamily", "PostTextColor",
             "ScoreItems", "ScoreItems2", "ScoreItems3", "ScoreTemplateNames", "PostTitle", "PostReplayGameIds", "PostHiddenGameIds",
-            "PostBrandName", "ExpandedSections", "Theme",
+            "PostBrandName", "ExpandedSections", "Theme", "TabZoom",
         };
         var unclassified = typeof(EgsConfig).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
             .Where(p => p.CanWrite && p.SetMethod!.IsPublic && (p.PropertyType == typeof(string) || !p.PropertyType.IsValueType))
