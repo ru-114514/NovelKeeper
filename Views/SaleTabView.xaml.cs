@@ -161,8 +161,7 @@ public partial class SaleTabView : UserControl
         _host.SetStatus($"「{game.Title}」のセールの記録を取得しています…");
         try
         {
-            var records = await _host.Egs.GetSalesAsync(game.Id);
-            var listing = await _host.Egs.GetListingAsync(game.Id); // 今のストアの取り扱い（批評空間の登録）
+            var (records, listing) = await _host.Egs.GetSaleInfoAsync(game.Id); // セールと、今のストアの取り扱い（批評空間の登録）
             var now = DateTime.Now;
             Render(game, SaleStats.Classify(records, now), now, listing);
             _host.SetStatus($"「{game.Title}」のセールの記録を {records.Count} 件取得しました");

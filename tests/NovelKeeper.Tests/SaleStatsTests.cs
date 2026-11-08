@@ -542,21 +542,49 @@ public class SaleStatsTests
     // ================================================================
 
     [Fact]
-    public void SalesSql_FiltersFanzaAndDLsite_ByGameId()
+    public void SaleInfoSql_ReadsListingAndSales_InOneQuery()
     {
-        var sql = EgsClient.SalesSql(1347);
+        // 取り扱い（gamelist）とセールを1回の問い合わせで取る。セールがない作品でも作品の行は返る（LEFT JOIN）
+        var sql = EgsClient.SaleInfoSql(1347);
+        Assert.Contains("FROM gamelist g LEFT JOIN", sql);
+        Assert.Contains("g.dmm, g.dmm_genre, g.dlsite_id", sql);
+        Assert.Contains("WHERE g.id = 1347", sql);
         Assert.Contains("cg.game = 1347", sql);
         Assert.Contains("c.store IN (2, 176)", sql);
-        Assert.Contains("ORDER BY c.start_timestamp", sql);
+        Assert.Contains("ORDER BY s.start_timestamp", sql);
+    }
+
+    private static Dictionary<string, string> InfoRow(string store, string name, string start, string end, string content) => new()
+    {
+        ["dmm"] = "gaga_0001", ["dmm_genre"] = "digital", ["dlsite_id"] = "",
+        ["store"] = store, ["name"] = name, ["start_timestamp"] = start, ["end_timestamp"] = end, ["content"] = content,
+    };
+
+    [Fact]
+    public void ToSaleInfo_ConvertsSalesAndListing()
+    {
+        var (sales, listing) = EgsClient.ToSaleInfo(new[]
+        {
+            InfoRow("176", "ウィンターセール2019", "2019-12-13 13:38:15", "2019-12-30 10:00:00", "2,090円 50%OFF"),
+            InfoRow("2", "冬のセール", "2019-12-03 23:38:41", "", ""),
+        });
+        Assert.Equal(2, sales.Count);
+        Assert.Equal(new SaleListing(StoreListing.Download, StoreListing.None), listing);
     }
 
     [Fact]
-    public void ListingSql_ReadsStoreIdsOfTheGame()
+    public void ToSaleInfo_GameWithoutSales_IsEmptyNotError()
     {
-        var sql = EgsClient.ListingSql(9979);
-        Assert.Contains("dmm_genre", sql);
-        Assert.Contains("dlsite_id", sql);
-        Assert.Contains("WHERE id = 9979", sql);
+        // セールがない作品は、セールの欄が空の行が1行だけ返る。「読めない行」として例外にしない
+        var (sales, listing) = EgsClient.ToSaleInfo(new[] { InfoRow("", "", "", "", "") });
+        Assert.Empty(sales);
+        Assert.Equal(new SaleListing(StoreListing.Download, StoreListing.None), listing);
+    }
+
+    [Fact]
+    public void ToSaleInfo_NoRow_Throws()
+    {
+        Assert.Throws<EgsException>(() => EgsClient.ToSaleInfo(Array.Empty<Dictionary<string, string>>()));
     }
 
     [Fact]

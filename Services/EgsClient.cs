@@ -362,21 +362,34 @@ public partial class EgsClient
         return list.Distinct().ToList();
     }
 
-    /// <summary>作品の過去・開催中・予定のセール（FANZA・DLsite だけ）を取得する（SQL 1件）</summary>
-    public async Task<List<SaleRecord>> GetSalesAsync(int egsId) => ToSaleRecords(await QueryAsync(SalesSql(egsId)));
+    /// <summary>
+    /// 作品の過去・開催中・予定のセール（FANZA・DLsite だけ）と、今のストアの取り扱い（批評空間に登録されているストアの番号）を、
+    /// SQL 1件でまとめて取得する（通信は1秒あけるので、2回に分けると表示が1秒遅れる）
+    /// </summary>
+    public async Task<(List<SaleRecord> Sales, SaleListing Listing)> GetSaleInfoAsync(int egsId) =>
+        ToSaleInfo(await QueryAsync(SaleInfoSql(egsId)));
 
-    /// <summary>セールの取得の SQL（作品 ID は数値なので、そのまま埋め込む）</summary>
-    internal static string SalesSql(int egsId) =>
-        "SELECT c.store, c.name, c.start_timestamp, c.end_timestamp, cg.content " +
+    /// <summary>
+    /// セールと取り扱いの SQL（作品 ID は数値なので、そのまま埋め込む）。
+    /// 作品の行に、セールを LEFT JOIN でつなぐ。セールがない作品も、セールの欄が空の1行で返る（取り扱いを読むため）
+    /// </summary>
+    internal static string SaleInfoSql(int egsId) =>
+        "SELECT g.dmm, g.dmm_genre, g.dlsite_id, s.store, s.name, s.start_timestamp, s.end_timestamp, s.content " +
+        "FROM gamelist g LEFT JOIN (" +
+        "SELECT cg.game, c.store, c.name, c.start_timestamp, c.end_timestamp, cg.content " +
         "FROM campaign_game cg JOIN campaignlist c ON c.id = cg.campaign " +
-        $"WHERE cg.game = {egsId} AND c.store IN (2, 176) " +
-        "ORDER BY c.start_timestamp";
+        $"WHERE cg.game = {egsId} AND c.store IN (2, 176)) s ON s.game = g.id " +
+        $"WHERE g.id = {egsId} " +
+        "ORDER BY s.start_timestamp";
 
-    /// <summary>作品の、FANZA・DLsite の取り扱い（批評空間に登録されているストアの番号から）</summary>
-    public async Task<SaleListing> GetListingAsync(int egsId) => ToListing(await QueryAsync(ListingSql(egsId)));
-
-    /// <summary>取り扱いの取得の SQL（作品 ID は数値なので、そのまま埋め込む）</summary>
-    internal static string ListingSql(int egsId) => $"SELECT dmm, dmm_genre, dlsite_id FROM gamelist WHERE id = {egsId}";
+    /// <summary>SQL の結果をセールと取り扱いにする。作品の行がなければ例外。セールの欄が空の行（セールのない作品）は、セールに数えない</summary>
+    internal static (List<SaleRecord> Sales, SaleListing Listing) ToSaleInfo(IReadOnlyList<Dictionary<string, string>> rows)
+    {
+        var listing = ToListing(rows);
+        var sales = ToSaleRecords(rows.Where(r => r.GetValueOrDefault("store", "").Trim() != ""
+                                                 || r.GetValueOrDefault("start_timestamp", "").Trim() != ""));
+        return (sales, listing);
+    }
 
     /// <summary>SQL の結果の行を取り扱いにする。行がなければ例外（「取り扱いなし」と取り違えないため）</summary>
     internal static SaleListing ToListing(IEnumerable<Dictionary<string, string>> rows)
