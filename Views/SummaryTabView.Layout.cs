@@ -10,6 +10,7 @@ namespace NovelKeeper.Views;
 /// <summary>
 /// レポート画面の配置。グラフ・カレンダー・作品の3つの欄を、それぞれ
 /// メイン（左・中央）／右／下／別ウィンドウ に置け、隠すこともできる（詳細欄と同じ操作）。
+/// 同じ置き場所の中の順番も、「⇄ 場所」のメニューか、ドラッグして欄の名前のあいだに落として決められる（PanelOrder）。
 /// </summary>
 public partial class SummaryTabView
 {
@@ -84,7 +85,7 @@ public partial class SummaryTabView
         SummaryBottomStack.Children.Clear();
         SummaryMainStack.Children.Clear();
 
-        foreach (var key in SummaryKeys)
+        foreach (var key in PanelOrder.Ordered(SummaryKeys, k => SummaryPanel(k).Order)) // 同じ置き場所の中は、決めた順番で
         {
             var s = SummaryPanel(key);
             var frame = SummaryFrame(key);
@@ -307,6 +308,13 @@ public partial class SummaryTabView
             s.Position = positions[i];
             s.Visible = true;
         }
+        // 並べ直した3つは、それぞれの置き場所の先頭に、グラフ・カレンダー・作品の順で（ほかの欄は、その後ろに今の順で）
+        foreach (var zone in SummaryKeys.Take(SummaryBasicCount).Select(k => SummaryPanel(k).Position).Distinct().ToList())
+        {
+            var members = ZoneMembers(zone);
+            var basics = SummaryKeys.Take(SummaryBasicCount).Where(members.Contains);
+            SetZoneOrder(basics.Concat(members.Where(k => Array.IndexOf(SummaryKeys, k) >= SummaryBasicCount)).ToList());
+        }
         SaveSummaryLayout();
     }
 
@@ -329,14 +337,60 @@ public partial class SummaryTabView
             item.Click += (_, _) =>
             {
                 var s = SummaryPanel(key);
-                s.Position = position;
-                s.Visible = true;
-                if (position == "Float") { s.Left = null; s.Top = null; } // 画面の右寄りに出す
+                if (position == current) { s.Visible = true; SaveSummaryLayout(); return; } // 同じ場所：順番はそのまま
+                if (position == "Float") { s.Position = position; s.Visible = true; s.Left = null; s.Top = null; } // 画面の右寄りに出す
+                else PlaceInZone(key, position, null); // ほかの置き場所へ：その場所の最後に
                 SaveSummaryLayout();
             };
             menu.Items.Add(item);
         }
+
+        // 同じ置き場所の中の順番（表示している欄が2つ以上あるときだけ）
+        var shown = ShownInZone(current);
+        if (current != "Float" && shown.Count >= 2 && shown.Contains(key))
+        {
+            menu.Items.Add(new Separator());
+            var across = current == "Bottom"; // 下は横に並ぶ
+            foreach (var (step, label) in new[]
+            {
+                (int.MinValue, across ? "いちばん左へ" : "いちばん上へ"), (-1, across ? "1つ左へ" : "1つ上へ"),
+                (1, across ? "1つ右へ" : "1つ下へ"), (int.MaxValue, across ? "いちばん右へ" : "いちばん下へ"),
+            })
+            {
+                var item = new MenuItem { Header = label, IsEnabled = PanelOrder.CanStep(shown, key, Math.Sign(step)) };
+                item.Click += (_, _) =>
+                {
+                    PlaceInZone(key, current, PanelOrder.StepTarget(ShownInZone(current), key, step));
+                    SaveSummaryLayout();
+                };
+                menu.Items.Add(item);
+            }
+        }
         menu.IsOpen = true;
+    }
+
+    // ---- 同じ置き場所の中の順番 ----
+
+    /// <summary>その置き場所の欄（隠している欄も含む）を、今の順番で</summary>
+    private List<string> ZoneMembers(string position) =>
+        PanelOrder.Ordered(SummaryKeys.Where(k => SummaryPanel(k).Position == position), k => SummaryPanel(k).Order);
+
+    /// <summary>その置き場所に表示している欄を、今の順番で</summary>
+    private List<string> ShownInZone(string position) => ZoneMembers(position).Where(k => SummaryPanel(k).Visible).ToList();
+
+    private void SetZoneOrder(IReadOnlyList<string> ordered)
+    {
+        for (var i = 0; i < ordered.Count; i++) SummaryPanel(ordered[i]).Order = i;
+    }
+
+    /// <summary>欄を置き場所に置いて表示する。before の欄の前に入れる（null なら最後）</summary>
+    private void PlaceInZone(string key, string position, string? before)
+    {
+        var members = ZoneMembers(position);
+        var s = SummaryPanel(key);
+        s.Position = position;
+        s.Visible = true;
+        SetZoneOrder(PanelOrder.MoveBefore(members, key, before));
     }
 
     /// <summary>境目をドラッグして大きさを変えたら、その大きさを覚えておく</summary>
@@ -379,6 +433,7 @@ public partial class SummaryTabView
 
         _summaryDragging = true;
         _summaryDragCanceled = false;
+        BuildDropLists(key);
         SummaryDropOverlay.Visibility = Visibility.Visible;
         DragDropEffects result;
         try
@@ -420,23 +475,90 @@ public partial class SummaryTabView
 
     private void SummaryDropZone_DragLeave(object sender, DragEventArgs e)
     {
-        if (sender is Border zone) SetZoneHighlight(zone, false);
+        if (sender is not Border zone) return;
+        SetZoneHighlight(zone, false);
+        if (zone.Tag is string position) MarkDropTarget(DropList(position), null, false);
     }
 
     private void SummaryDropZone_DragOver(object sender, DragEventArgs e)
     {
         e.Effects = e.Data.GetDataPresent(SummaryDragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        if (sender is Border { Tag: string position } && e.Effects == DragDropEffects.Move)
+        {
+            var list = DropList(position);
+            MarkDropTarget(list, DropTargetAt(list, position, e), true);
+        }
         e.Handled = true;
     }
 
     private void SummaryDropZone_Drop(object sender, DragEventArgs e)
     {
         if (sender is not Border { Tag: string position } || e.Data.GetData(SummaryDragFormat) is not string key) return;
-        var s = SummaryPanel(key);
-        s.Position = position;
-        s.Visible = true;
+        PlaceInZone(key, position, DropTargetAt(DropList(position), position, e));
         e.Effects = DragDropEffects.Move; // 置き場所に置いた（別ウィンドウにはしない）
         e.Handled = true;
         Dispatcher.InvokeAsync(SaveSummaryLayout); // ドラッグが終わってから並べ直す
+    }
+
+    // ---- ドラッグ中に、置き場所の中に今の欄の名前を並べ、落とす位置（順番）を選べるようにする ----
+
+    private StackPanel DropList(string position) => position switch
+    {
+        "Left" => SummaryDropLeftList,
+        "Right" => SummaryDropRightList,
+        "Bottom" => SummaryDropBottomList,
+        _ => SummaryDropMainList,
+    };
+
+    private static readonly System.Windows.Media.Brush DropChipBrush = Frozen(System.Windows.Media.Color.FromArgb(0x50, 0x80, 0x80, 0x80));
+    private static readonly System.Windows.Media.Brush DropMarkBrush = Frozen(System.Windows.Media.Color.FromRgb(0x4A, 0x90, 0xE2));
+
+    private static System.Windows.Media.Brush Frozen(System.Windows.Media.Color c)
+    {
+        var b = new System.Windows.Media.SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>置き場所ごとに、表示している欄（ドラッグしている欄を除く）の名前を、今の順番で並べる</summary>
+    private void BuildDropLists(string dragged)
+    {
+        foreach (var position in new[] { "Left", "Main", "Right", "Bottom" })
+        {
+            var list = DropList(position);
+            list.Children.Clear();
+            foreach (var k in ShownInZone(position).Where(k => k != dragged))
+                list.Children.Add(new Border
+                {
+                    Tag = k, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(3), CornerRadius = new CornerRadius(4),
+                    Background = DropChipBrush, BorderBrush = DropMarkBrush, BorderThickness = new Thickness(0),
+                    Child = new TextBlock { Text = SummaryShortNames.GetValueOrDefault(k, SummaryNames[k]), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
+                });
+        }
+    }
+
+    /// <summary>落とした位置から、「この欄の前に入れる」欄を決める（null なら最後）。下は横に、ほかは縦に並ぶ</summary>
+    private static string? DropTargetAt(StackPanel list, string position, DragEventArgs e)
+    {
+        var across = position == "Bottom";
+        var cursor = e.GetPosition(list);
+        var panels = list.Children.OfType<Border>().Select(b =>
+        {
+            var p = b.TranslatePoint(new Point(0, 0), list);
+            return ((string)b.Tag, across ? p.X + b.ActualWidth / 2 : p.Y + b.ActualHeight / 2);
+        }).ToList();
+        return PanelOrder.DropTarget(panels, across ? cursor.X : cursor.Y);
+    }
+
+    /// <summary>入る位置に、青い線を引く（target の欄の前。null なら最後の欄の後ろ）</summary>
+    private static void MarkDropTarget(StackPanel list, string? target, bool on)
+    {
+        var across = list.Orientation == Orientation.Horizontal;
+        var chips = list.Children.OfType<Border>().ToList();
+        foreach (var b in chips) b.BorderThickness = new Thickness(0);
+        if (!on || chips.Count == 0) return;
+        var hit = chips.FirstOrDefault(b => (string)b.Tag == target);
+        if (hit != null) hit.BorderThickness = across ? new Thickness(3, 0, 0, 0) : new Thickness(0, 3, 0, 0);
+        else chips[^1].BorderThickness = across ? new Thickness(0, 0, 3, 0) : new Thickness(0, 0, 0, 3);
     }
 }

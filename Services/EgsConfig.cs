@@ -482,6 +482,8 @@ public class SummaryPanelState
     /// <summary>"Main"（メイン）/ "Left"（左に縦長）/ "Right"（右に縦長）/ "Bottom"（下に横長）/ "Float"（別ウィンドウ）</summary>
     public string Position { get; set; } = "Main";
     public bool Visible { get; set; } = true;
+    /// <summary>同じ置き場所の中で並べる順番（小さい順。同じなら欄の一覧の順。古い設定ではすべて 0）</summary>
+    public int Order { get; set; }
     /// <summary>別ウィンドウにしたときの位置と大きさ（位置が null なら画面の右寄りに出す）</summary>
     public double? Left { get; set; }
     public double? Top { get; set; }

@@ -162,30 +162,42 @@
                 <Border x:Name="SummaryDropLeft" Grid.Row="0" Grid.Column="0" Tag="Left" Margin="6"
                         CornerRadius="8" BorderThickness="2" BorderBrush="#904A90E2" Background="#264A90E2" AllowDrop="True"
                         DragEnter="SummaryDropZone_DragEnter" DragLeave="SummaryDropZone_DragLeave" DragOver="SummaryDropZone_DragOver" Drop="SummaryDropZone_Drop">
-                    <TextBlock Text="ここに置くと&#x0a;左に縦長で表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="ここに置くと&#x0a;左に縦長で表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center" IsHitTestVisible="False" />
+                        <StackPanel x:Name="SummaryDropLeftList" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    </StackPanel>
                 </Border>
                 <Border x:Name="SummaryDropMain" Grid.Row="0" Grid.Column="1" Tag="Main" Margin="6"
                         CornerRadius="8" BorderThickness="2" BorderBrush="#904A90E2" Background="#264A90E2" AllowDrop="True"
                         DragEnter="SummaryDropZone_DragEnter" DragLeave="SummaryDropZone_DragLeave" DragOver="SummaryDropZone_DragOver" Drop="SummaryDropZone_Drop">
-                    <TextBlock Text="ここに置くと メイン（左・中央）に表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="ここに置くと メイン（左・中央）に表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center" IsHitTestVisible="False" />
+                        <StackPanel x:Name="SummaryDropMainList" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    </StackPanel>
                 </Border>
                 <Border x:Name="SummaryDropRight" Grid.Row="0" Grid.Column="2" Tag="Right" Margin="6"
                         CornerRadius="8" BorderThickness="2" BorderBrush="#904A90E2" Background="#264A90E2" AllowDrop="True"
                         DragEnter="SummaryDropZone_DragEnter" DragLeave="SummaryDropZone_DragLeave" DragOver="SummaryDropZone_DragOver" Drop="SummaryDropZone_Drop">
-                    <TextBlock Text="ここに置くと&#x0a;右に縦長で表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="ここに置くと&#x0a;右に縦長で表示" TextAlignment="Center" FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center" IsHitTestVisible="False" />
+                        <StackPanel x:Name="SummaryDropRightList" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    </StackPanel>
                 </Border>
                 <Border x:Name="SummaryDropBottom" Grid.Row="1" Grid.ColumnSpan="3" Tag="Bottom" Margin="6"
                         CornerRadius="8" BorderThickness="2" BorderBrush="#904A90E2" Background="#264A90E2" AllowDrop="True"
                         DragEnter="SummaryDropZone_DragEnter" DragLeave="SummaryDropZone_DragLeave" DragOver="SummaryDropZone_DragOver" Drop="SummaryDropZone_Drop">
-                    <TextBlock Text="ここに置くと 下に横長で表示" FontSize="16" FontWeight="Bold"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="ここに置くと 下に横長で表示" FontSize="16" FontWeight="Bold"
+                               HorizontalAlignment="Center" IsHitTestVisible="False" />
+                        <StackPanel x:Name="SummaryDropBottomList" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                    </StackPanel>
                 </Border>
                 <TextBlock Grid.ColumnSpan="3" TextWrapping="Wrap" TextAlignment="Center" FontSize="13"
                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="20,12" Opacity="0.85" IsHitTestVisible="False"
-                           Text="青い場所以外で離すと、別ウィンドウになり好きな位置に置けます（Esc で取り消し）" />
+                           Text="青い場所の中の欄の名前のあいだに落とすと、その順番に入ります。青い場所以外で離すと、別ウィンドウになり好きな位置に置けます（Esc で取り消し）" />
             </Grid>
         </Grid>
     </DockPanel>

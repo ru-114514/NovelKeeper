@@ -370,6 +370,16 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldSummaryPanelsWithoutOrder_KeepTheirOriginalOrder()
+    {
+        // 欄の順番を足す前の版の設定：順番はすべて 0 になり、今までどおり欄の一覧の順に並ぶ
+        var cfg = System.Text.Json.JsonSerializer.Deserialize<EgsConfig>(
+            """{ "SummaryPanels": { "chart": { "Position": "Main" }, "calendar": { "Position": "Main" } } }""")!;
+        Assert.All(cfg.SummaryPanels.Values, s => Assert.Equal(0, s.Order));
+        Assert.Equal(new[] { "chart", "calendar" }, PanelOrder.Ordered(new[] { "chart", "calendar" }, k => cfg.SummaryPanels[k].Order));
+    }
+
+    [Fact]
     public void UnknownSettingsFromNewerVersion_AreKeptWhenSaved()
     {
         // 新しい版で増えた設定や、項目の欄（ここでは Future…）を、この版で開いて保存し直しても消さない
