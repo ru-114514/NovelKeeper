@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:NovelKeeper.Views"
-        Title="NovelKeeper ― ノベルゲーム ランチャー" Height="640" Width="1180"
+        Title="NovelKeeper ― ノベルゲーム ランチャー" Height="805" Width="1070"
         WindowStartupLocation="CenterScreen">
     <DockPanel x:Name="AppRoot">
         <!-- 下部のステータス表示 -->
