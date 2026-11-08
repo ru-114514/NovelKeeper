@@ -14,6 +14,15 @@ internal static class ViewHelpers
     /// <summary>グラフの棒の色（レポート・投稿画像で共通）</summary>
     public static readonly Brush BarBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x4C, 0x8D, 0xFF)));
 
+    /// <summary>セール情報タブ：ストアのイメージカラー（見出し・ストア名の文字だけに使う）。暗い・明るいテーマの両方で読める濃さ</summary>
+    public static readonly Brush FanzaBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE0, 0x3E, 0x3E)));
+    public static readonly Brush DLsiteBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x3B, 0x7D, 0xE0)));
+
+    /// <summary>セール情報タブのグラフ：ふだんの棒（薄めの緑）、最安値・最高値の棒（濃い緑）、割引率の折れ線（灰色）</summary>
+    public static readonly Brush SaleBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8C, 0xCB, 0x9B)));
+    public static readonly Brush SaleBarStrongBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x2E, 0x8B, 0x57)));
+    public static readonly Brush SaleLineBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x77, 0x77, 0x77)));
+
     /// <summary>カレンダー・ヒートマップの濃淡（0：なし 〜 4：いちばん長い）</summary>
     public static readonly Brush[] CalendarBrushes =
     {

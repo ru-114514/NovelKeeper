@@ -48,6 +48,13 @@ public partial class MainWindow
             return;
         }
 
+        // セール情報タブ：検索欄の Enter で「検索」
+        if (SaleView.TryHandleEnter(focused))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // そのほかの1行の入力欄（詳細設定の数値など）：Enter で次へ進めて確定する（欄を離れたときに反映される欄のため）
         if (focused is TextBox { AcceptsReturn: false } other && !IsInsideGrid(other))
         {

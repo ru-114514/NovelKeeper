@@ -1,0 +1,264 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using NovelKeeper.Services;
+using static NovelKeeper.Views.ViewHelpers;
+
+namespace NovelKeeper.Views;
+
+/// <summary>
+/// 「セール情報」タブ：作品名で検索して1作品を選ぶと、批評空間に記録された FANZA・DLsite のセールを、
+/// 判定（ランク）・まとめ・グラフ・年ごとの回数・一覧で見せる。計算はすべて SaleStats に任せる。
+/// 通信は「検索」と「作品を選んだとき」だけ（裏では通信しない）
+/// </summary>
+public partial class SaleTabView : UserControl
+{
+    private IMainHost _host = null!;
+
+    private const string BusyMessage = "批評空間と通信中です。終わってからもう一度押してください。";
+
+    public SaleTabView()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>メイン画面とつなぐ（1回だけ呼ぶ）</summary>
+    internal void Init(IMainHost host)
+    {
+        _host = host;
+    }
+
+    /// <summary>Enter キー：検索欄なら「検索」を押して true を返す（メイン画面の Enter の処理より先に呼ぶ）</summary>
+    internal bool TryHandleEnter(DependencyObject focused)
+    {
+        if (!ReferenceEquals(focused, SearchBox)) return false;
+        Search_Click(this, new RoutedEventArgs());
+        return true;
+    }
+
+    // ================================================================
+    // 検索と取得
+    // ================================================================
+
+    private async void Search_Click(object sender, RoutedEventArgs e)
+    {
+        var keyword = SearchBox.Text.Trim();
+        if (keyword == "")
+        {
+            SearchResultText.Text = "作品名を入力してください。";
+            return;
+        }
+        if (_host.EgsBusy || !_host.BeginEgsWork())
+        {
+            SearchResultText.Text = BusyMessage;
+            return;
+        }
+        SearchButton.IsEnabled = false;
+        SearchResultText.Text = "検索しています…";
+        try
+        {
+            var games = await _host.Egs.SearchAsync(keyword);
+            CandidateList.SelectionChanged -= CandidateList_SelectionChanged;
+            CandidateList.Items.Clear();
+            foreach (var g in games)
+                CandidateList.Items.Add(new ListBoxItem
+                {
+                    Content = $"{g.Title}　／　{g.Brand}　／　{g.SellDay}",
+                    Tag = g,
+                });
+            CandidateList.SelectionChanged += CandidateList_SelectionChanged;
+            CandidateList.Visibility = games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            SearchResultText.Text = games.Count == 0 ? "見つかりませんでした。" : $"{games.Count} 件見つかりました。作品を選ぶと、セールの記録を表示します。";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("セール情報タブの検索に失敗", ex);
+            SearchResultText.Text = "検索できませんでした：" + ex.Message;
+        }
+        finally
+        {
+            _host.EndEgsWork();
+            SearchButton.IsEnabled = true;
+        }
+    }
+
+    private async void CandidateList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if ((CandidateList.SelectedItem as ListBoxItem)?.Tag is not EgsGame game) return;
+        if (_host.EgsBusy || !_host.BeginEgsWork())
+        {
+            SearchResultText.Text = BusyMessage;
+            return;
+        }
+        CandidateList.IsEnabled = false;
+        _host.SetStatus($"「{game.Title}」のセールの記録を取得しています…");
+        try
+        {
+            var records = await _host.Egs.GetSalesAsync(game.Id);
+            var now = DateTime.Now;
+            Render(game, SaleStats.Classify(records, now), now);
+            _host.SetStatus($"「{game.Title}」のセールの記録を {records.Count} 件取得しました");
+        }
+        catch (Exception ex)
+        {
+            // メンテナンス画面などを「記録なし」と取り違えないよう、ランクは出さずにエラーだけ見せる
+            Log.Warn("セールの記録の取得に失敗", ex);
+            ShowError(game, ex.Message);
+            _host.SetStatus("セールの記録を取得できませんでした");
+        }
+        finally
+        {
+            _host.EndEgsWork();
+            CandidateList.IsEnabled = true;
+        }
+    }
+
+    private void ShowError(EgsGame game, string message)
+    {
+        ResultPanel.Visibility = Visibility.Visible;
+        GameTitleText.Text = game.Title;
+        PhaseBadge.Visibility = Visibility.Collapsed;
+        RankText.Text = "";
+        ReasonText.Text = "";
+        UpcomingText.Visibility = Visibility.Collapsed;
+        ErrorText.Text = "セールの記録を取得できませんでした：" + message;
+        ErrorText.Visibility = Visibility.Visible;
+        DetailPanel.Visibility = Visibility.Collapsed;
+    }
+
+    // ================================================================
+    // 表示
+    // ================================================================
+
+    private void Render(EgsGame game, List<SaleRow> rows, DateTime now)
+    {
+        ResultPanel.Visibility = Visibility.Visible;
+        DetailPanel.Visibility = Visibility.Visible;
+        ErrorText.Visibility = Visibility.Collapsed;
+        GameTitleText.Text = $"{game.Title}（{game.Brand}）";
+
+        // 判定
+        var j = SaleStats.Judge(rows, now);
+        PhaseBadge.Visibility = Visibility.Visible;
+        PhaseText.Text = j.OnSale ? "セール期間中" : "セール期間外";
+        PhaseBadge.Background = j.OnSale ? SaleBarStrongBrush : SaleLineBrush;
+        RankText.Text = $"{j.Rank}「{SaleStats.RankLabel(j.Rank)}」";
+        ReasonText.Text = j.Reason;
+
+        // 予定（まだ始まっていないセール）
+        var upcoming = rows.Where(r => r.Phase == SalePhase.Upcoming).ToList();
+        UpcomingText.Inlines.Clear();
+        UpcomingText.Visibility = upcoming.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (upcoming.Count > 0)
+        {
+            UpcomingText.Inlines.Add(new Run("予定："));
+            for (var i = 0; i < upcoming.Count; i++)
+            {
+                if (i > 0) UpcomingText.Inlines.Add(new Run("、"));
+                UpcomingText.Inlines.Add(StoreRun(upcoming[i].Record.Store));
+                UpcomingText.Inlines.Add(new Run($" {upcoming[i].Record.Name}（{upcoming[i].Record.Start:yyyy/MM/dd}〜）"));
+            }
+        }
+
+        RenderSummary(SaleStats.Summarize(rows, now));
+        ChartPanel.Children.Clear();
+        ChartPanel.Children.Add(BuildChart(SaleStore.Fanza, rows));
+        ChartPanel.Children.Add(BuildChart(SaleStore.DLsite, rows));
+        RenderYears(SaleStats.CountByYear(rows, now));
+        RenderSales(rows);
+    }
+
+    private void RenderSummary(SaleSummary s)
+    {
+        var lines = new List<(string, string)>
+        {
+            ("セールの頻度", s.TotalCount == 0 ? "記録なし"
+                : s.YearlyAverage is double avg ? $"全{s.TotalCount}回・年平均{avg:0.0}回（判定は年{s.Times}回）"
+                : $"全{s.TotalCount}回・今年{s.Times}回（去年までの記録なし）"),
+            ("最も開催の多い時期", s.TopMonths.Count == 0 ? "－" : string.Join("、", s.TopMonths.Select(m => $"{m.Month}月")) + $"（{s.TopMonths[0].Count}回）"),
+            ("最も多い割引率", s.TopDiscount is { } d ? $"{d.Discount}%OFF（{d.Count}回）" : "－"),
+            ("最も多い金額", s.TopPrice is { } p ? $"{p.Price:N0}円（{p.Count}回）" : "－"),
+            ("最安値・最高値", s.MinPrice is int min && s.MaxPrice is int max ? $"{min:N0}円 ～ {max:N0}円" : "－"),
+        };
+        FillTable(SummaryGrid, null, lines.Select(l => new[] { Cell(l.Item1, opacity: 0.75), Cell(l.Item2) }).ToList());
+    }
+
+    private void RenderYears(List<YearCount> years)
+    {
+        var header = new[] { Cell("年", bold: true), Cell("FANZA", bold: true, brush: FanzaBrush), Cell("DLsite", bold: true, brush: DLsiteBrush), Cell("合計", bold: true) };
+        var body = years.Count == 0
+            ? new List<TextBlock[]> { new[] { Cell("記録なし", opacity: 0.7) } }
+            : years.Select(y => new[]
+            {
+                Cell(y.IsThisYear ? $"{y.Year}（今日まで）" : y.Year.ToString()),
+                Cell(y.Fanza.ToString(), right: true), Cell(y.DLsite.ToString(), right: true), Cell(y.Total.ToString(), right: true, bold: true),
+            }).ToList();
+        FillTable(YearGrid, header, body);
+    }
+
+    private void RenderSales(List<SaleRow> rows)
+    {
+        var header = new[] { Cell("時期", bold: true), Cell("セール名", bold: true), Cell("記録", bold: true), Cell("金額", bold: true), Cell("割引率", bold: true) };
+        var body = rows.Count == 0
+            ? new List<TextBlock[]> { new[] { Cell("記録なし", opacity: 0.7) } }
+            : rows.Select(r =>
+            {
+                var end = r.Record.End is DateTime e ? e.ToString("yyyy/MM/dd") : "";
+                var mark = r.Phase switch { SalePhase.Current => "（開催中）", SalePhase.Upcoming => "（予定）", _ => "" };
+                var period = Cell($"{r.Record.Start:yyyy/MM/dd}〜{end}{mark}", bold: r.Phase == SalePhase.Current);
+                var name = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 380 };
+                name.Inlines.Add(StoreRun(r.Record.Store));
+                name.Inlines.Add(new Run(" " + r.Record.Name));
+                return new[]
+                {
+                    period, name, Cell(r.Record.Content, maxWidth: 260),
+                    Cell(r.Price is int p ? $"{p:N0}円" : "", right: true),
+                    Cell(r.Discount is int d ? $"{d}%" : "", right: true),
+                };
+            }).ToList();
+        FillTable(SaleGrid, header, body);
+    }
+
+    /// <summary>「[FANZA]」「[DLsite]」をストアのイメージカラーで</summary>
+    private static Run StoreRun(SaleStore store) => new($"[{SaleStats.StoreName(store)}]")
+    {
+        Foreground = store == SaleStore.Fanza ? FanzaBrush : DLsiteBrush,
+        FontWeight = FontWeights.Bold,
+    };
+
+    private static TextBlock Cell(string text, bool bold = false, bool right = false, double opacity = 1, Brush? brush = null, double maxWidth = double.PositiveInfinity)
+    {
+        var t = new TextBlock
+        {
+            Text = text, TextWrapping = TextWrapping.Wrap, Opacity = opacity, MaxWidth = maxWidth,
+            FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+            HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+        };
+        if (brush != null) t.Foreground = brush;
+        return t;
+    }
+
+    /// <summary>見出し（なくてもよい）と行を、列をそろえて Grid に並べる</summary>
+    private static void FillTable(Grid grid, TextBlock[]? header, List<TextBlock[]> body)
+    {
+        grid.Children.Clear();
+        grid.RowDefinitions.Clear();
+        grid.ColumnDefinitions.Clear();
+        var rows = header == null ? body : new[] { header }.Concat(body).ToList();
+        var cols = rows.Max(r => r.Length);
+        for (var c = 0; c < cols; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        for (var r = 0; r < rows.Count; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var c = 0; c < rows[r].Length; c++)
+            {
+                var cell = rows[r][c];
+                cell.Margin = new Thickness(0, 2, 18, 2);
+                Grid.SetRow(cell, r);
+                Grid.SetColumn(cell, c);
+                grid.Children.Add(cell);
+            }
+        }
+    }
+}

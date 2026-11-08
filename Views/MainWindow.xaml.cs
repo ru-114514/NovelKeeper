@@ -93,6 +93,7 @@ public partial class MainWindow : Window
         // タブの画面（UserControl）とつなぐ。各タブの読み込みより先に
         ExportView.Init(this);
         SummaryView.Init(this);
+        SaleView.Init(this);
         PostView.Init(this);
         LaunchView.Init(this);
         LoginView.Init(this);

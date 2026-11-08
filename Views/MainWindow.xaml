@@ -452,6 +452,11 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- ======================= セール情報タブ（批評空間の FANZA・DLsite のセールの記録） ======================= -->
+            <TabItem Header="セール情報" x:Name="SaleTab">
+                <views:SaleTabView x:Name="SaleView" />
+            </TabItem>
+
             <!-- ======================= レポートタブ ======================= -->
             <TabItem Header="レポート" x:Name="SummaryTab">
                 <views:SummaryTabView x:Name="SummaryView" />
