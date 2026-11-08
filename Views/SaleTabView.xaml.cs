@@ -18,9 +18,40 @@ public partial class SaleTabView : UserControl
 
     private const string BusyMessage = "批評空間と通信中です。終わってからもう一度押してください。";
 
+    // グラフ（タブの中）と、拡大ウィンドウ
+    private readonly SaleChart _fanzaChart = new(SaleStore.Fanza, 170);
+    private readonly SaleChart _dlsiteChart = new(SaleStore.DLsite, 170);
+    private SaleChartWindow? _chartWindow;
+    private (string Title, IReadOnlyList<SaleRow> Rows, DateTime Now)? _shown;
+
     public SaleTabView()
     {
         InitializeComponent();
+        ChartPanel.Children.Add(_fanzaChart);
+        ChartPanel.Children.Add(_dlsiteChart);
+    }
+
+    private void ChartZoom_Click(object sender, RoutedEventArgs e)
+    {
+        if (_shown is not { } s) return;
+        if (_chartWindow == null)
+        {
+            _chartWindow = new SaleChartWindow(Window.GetWindow(this));
+            _chartWindow.Closed += (_, _) => _chartWindow = null;
+            _chartWindow.ShowSales(s.Title, s.Rows, s.Now);
+            _chartWindow.Show();
+        }
+        else
+        {
+            if (_chartWindow.WindowState == WindowState.Minimized) _chartWindow.WindowState = WindowState.Normal;
+            _chartWindow.Activate();
+        }
+    }
+
+    private void CloseChartWindow()
+    {
+        _shown = null;
+        _chartWindow?.Close();
     }
 
     /// <summary>メイン画面とつなぐ（1回だけ呼ぶ）</summary>
@@ -58,6 +89,7 @@ public partial class SaleTabView : UserControl
         SearchResultText.Text = "検索しています…";
         // 前の作品の結果と候補は消す（新しい候補の下に前の作品のランクが残って、見間違えないように）
         ResultPanel.Visibility = Visibility.Collapsed;
+        CloseChartWindow();
         SetCandidates(Array.Empty<EgsGame>());
         try
         {
@@ -154,6 +186,7 @@ public partial class SaleTabView : UserControl
 
     private void ShowError(EgsGame game, string message)
     {
+        CloseChartWindow(); // 前の作品のグラフが残って見間違えないように
         ResultPanel.Visibility = Visibility.Visible;
         GameTitleText.Text = game.Title;
         PhaseBadge.Visibility = Visibility.Collapsed;
@@ -215,9 +248,10 @@ public partial class SaleTabView : UserControl
         }
 
         RenderSummary(SaleStats.Summarize(rows, now));
-        ChartPanel.Children.Clear();
-        ChartPanel.Children.Add(BuildChart(SaleStore.Fanza, rows));
-        ChartPanel.Children.Add(BuildChart(SaleStore.DLsite, rows));
+        _fanzaChart.Update(rows, now);
+        _dlsiteChart.Update(rows, now);
+        _shown = (game.Title, rows, now);
+        _chartWindow?.ShowSales(game.Title, rows, now); // 拡大ウィンドウを開いていれば、中身もこの作品にする
         RenderYears(SaleStats.CountByYear(rows, now));
         RenderSales(rows);
     }

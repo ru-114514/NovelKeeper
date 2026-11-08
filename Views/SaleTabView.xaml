@@ -3,9 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- セール情報タブ（批評空間に記録された FANZA・DLsite のセール）。中身の動きは SaleTabView.xaml.cs、グラフは SaleTabView.Chart.cs -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="20,12" MaxWidth="1100" HorizontalAlignment="Left">
+        <!-- 幅いっぱいに広げる（グラフを画面の幅に合わせるため）。表などは、それぞれ左に寄せる -->
+        <StackPanel Margin="20,12" HorizontalAlignment="Stretch">
             <TextBlock Text="セール情報" FontSize="16" FontWeight="Bold" Margin="0,4,0,6" />
-            <TextBlock TextWrapping="Wrap" Opacity="0.7"
+            <TextBlock TextWrapping="Wrap" Opacity="0.7" MaxWidth="900" HorizontalAlignment="Left"
                        Text="作品名で検索して作品を選ぶと、批評空間に記録されている FANZA・DLsite の過去のセールと、今買うのを急ぐ必要があるかの目安を表示します。" />
 
             <!-- 検索 -->
@@ -22,7 +23,7 @@
                 <TextBlock x:Name="GameTitleText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
 
                 <!-- 判定 -->
-                <Border x:Name="JudgeBorder" Margin="0,8,0,0" Padding="12,8" CornerRadius="4" BorderThickness="1" BorderBrush="#40808080">
+                <Border x:Name="JudgeBorder" Margin="0,8,0,0" HorizontalAlignment="Left" MaxWidth="1000" Padding="12,8" CornerRadius="4" BorderThickness="1" BorderBrush="#40808080">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border x:Name="PhaseBadge" CornerRadius="3" Padding="8,2" VerticalAlignment="Center">
@@ -43,7 +44,11 @@
                     <Grid x:Name="SummaryGrid" HorizontalAlignment="Left" />
 
                     <!-- グラフ（FANZA・DLsite） -->
-                    <TextBlock Text="セールごとの金額（棒）と割引率（折れ線）" FontWeight="Bold" Margin="0,14,0,4" />
+                    <DockPanel Margin="0,14,0,4">
+                        <Button x:Name="ChartZoomButton" DockPanel.Dock="Right" HorizontalAlignment="Right" Content="拡大" Click="ChartZoom_Click"
+                                ToolTip="グラフを大きな別ウィンドウで見る（ウィンドウの大きさを変えると描き直します）" />
+                        <TextBlock Text="セールごとの金額（棒）と割引率（折れ線）" FontWeight="Bold" VerticalAlignment="Center" />
+                    </DockPanel>
                     <StackPanel x:Name="ChartPanel" />
 
                     <!-- 年ごとの開催回数 -->

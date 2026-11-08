@@ -7,145 +7,206 @@ using static NovelKeeper.Views.ViewHelpers;
 
 namespace NovelKeeper.Views;
 
-/// <summary>セール情報タブのグラフ：ストアごとに、セール1回ずつの金額を縦の棒、割引率を折れ線で描く（ライブラリは使わず Canvas に描く）</summary>
-public partial class SaleTabView
+/// <summary>
+/// セール情報のグラフ1つ分（1ストア）：横の軸は本当の日付の目盛りで、年・月の区切り線と見出しを付ける。
+/// 棒＝金額（開催した期間の幅）、折れ線＝割引率。置かれた場所の幅に合わせて、大きさが変わるたびに描き直す。
+/// 位置の計算は SaleChartLayout に任せる（ここは描くだけ）
+/// </summary>
+internal sealed class SaleChart : DockPanel
 {
-    private const double PlotHeight = 170;   // 棒を描く高さ
-    private const double TopPad = 18;        // 「最安」「最高」の文字の分
-    private const double BottomPad = 22;     // 年月の文字の分
-    private const double LeftPad = 58;       // 金額の目盛り
-    private const double RightPad = 40;      // 割引率の目盛り
-    private const double Slot = 34;          // セール1回分の幅
-    private const double BarWidth = 24;
+    private const double LeftPad = 58;    // 金額の目盛り
+    private const double RightPad = 40;   // 割引率の目盛り
+    private const double TopPad = 22;     // 年の見出し
+    private const double BottomPad = 18;  // 月の見出し
 
-    /// <summary>1ストア分のグラフ（見出しはストアのイメージカラー。記録がなければ「記録なし」）</summary>
-    private static UIElement BuildChart(SaleStore store, List<SaleRow> allRows)
+    private readonly SaleStore _store;
+    private readonly double _plotHeight;  // NaN なら、置かれた場所の高さに合わせる（拡大ウィンドウ）
+    private readonly Canvas _canvas = new() { ClipToBounds = true };
+    private IReadOnlyList<SaleRow> _rows = Array.Empty<SaleRow>();
+    private DateTime _now;
+
+    public SaleChart(SaleStore store, double plotHeight)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 10) };
-        panel.Children.Add(new TextBlock
+        _store = store;
+        _plotHeight = plotHeight;
+        Margin = new Thickness(0, 4, 0, 10);
+        var head = new TextBlock
         {
             Text = SaleStats.StoreName(store), FontWeight = FontWeights.Bold, FontSize = 14,
             Foreground = store == SaleStore.Fanza ? FanzaBrush : DLsiteBrush, Margin = new Thickness(0, 0, 0, 2),
-        });
+        };
+        SetDock(head, Dock.Top);
+        Children.Add(head);
+        if (!double.IsNaN(plotHeight)) _canvas.Height = TopPad + plotHeight + BottomPad;
+        Children.Add(_canvas);
+        _canvas.SizeChanged += (_, _) => Draw();
+    }
 
-        var rows = allRows.Where(r => r.Record.Store == store && r.Phase != SalePhase.Upcoming).ToList();
-        if (rows.Count == 0)
+    /// <summary>表示するセールを替えて描き直す</summary>
+    public void Update(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        _rows = rows;
+        _now = now;
+        Draw();
+    }
+
+    private void Draw()
+    {
+        _canvas.Children.Clear();
+        var w = _canvas.ActualWidth;
+        var h = _canvas.ActualHeight;
+        if (w <= LeftPad + RightPad + 20 || h <= TopPad + BottomPad + 20) return; // まだ表示されていない
+
+        var range = SaleChartLayout.Range(_rows, _now); // 2ストアで同じ範囲にそろえる
+        if (range == null || !_rows.Any(r => r.Record.Store == _store && r.Phase != SalePhase.Upcoming))
         {
-            panel.Children.Add(new TextBlock { Text = "記録なし", Opacity = 0.7 });
-            return panel;
+            AddText("記録なし", 0, 0, 12, opacity: 0.7);
+            return;
+        }
+        var (start, end) = range.Value;
+        double pw = w - LeftPad - RightPad, ph = h - TopPad - BottomPad, baseY = TopPad + ph;
+        double X(DateTime d) => SaleChartLayout.ToX(d, start, end, LeftPad, pw);
+
+        // 年・月の区切り線と見出し
+        var mode = SaleChartLayout.MonthLabels(SaleChartLayout.PixelsPerMonth(start, end, pw));
+        for (var m = new DateTime(start.Year, start.Month, 1); m <= end; m = m.AddMonths(1))
+        {
+            var x = X(m);
+            if (m.Month == 1)
+            {
+                AddLine(x, TopPad - 6, x, baseY, SaleLineBrush, 1.2, 0.6);
+                AddText($"{m.Year}年", x + 3, 2, 11);
+            }
+            else AddLine(x, TopPad, x, baseY, SaleLineBrush, 1, 0.18);
+            if (mode == MonthLabelMode.EveryMonth || mode == MonthLabelMode.Quarterly && (m.Month - 1) % 3 == 0)
+                AddText($"{m.Month}月", x + 2, baseY + 2, 10, opacity: 0.7);
+        }
+        AddLine(LeftPad, baseY, LeftPad + pw, baseY, SaleLineBrush, 1, 0.6);
+
+        // 目盛り：左は金額（0〜このストアの最高値）、右は割引率（0〜100%）
+        var (_, max) = SaleStats.PriceRange(_rows, _store);
+        AddText("0円", 0, baseY - 8, 10, LeftPad - 6, TextAlignment.Right);
+        if (max is int top) AddText($"{top:N0}円", 0, TopPad - 6, 10, LeftPad - 6, TextAlignment.Right);
+        AddText("100%", LeftPad + pw + 4, TopPad - 6, 10);
+        AddText("0%", LeftPad + pw + 4, baseY - 8, 10);
+
+        // 金額が読めないセール：場所だけを点線の枠で
+        foreach (var f in SaleChartLayout.Unpriced(_rows, _store, start, end, LeftPad, pw))
+        {
+            var frame = new Rectangle
+            {
+                Width = f.Width, Height = ph, Stroke = SaleLineBrush, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 3 },
+                Fill = Brushes.Transparent, Opacity = 0.7, ToolTip = Tip(f.Row),
+            };
+            Place(frame, f.X, TopPad);
         }
 
-        var (min, max) = SaleStats.PriceRange(allRows, store);
-        var canvas = new Canvas
+        // 棒（高い棒を先に描き、低い棒をその上に。少し透けさせて、重なっても両方見えるように）
+        var bars = SaleChartLayout.Bars(_rows, _store, start, end, LeftPad, pw);
+        foreach (var b in bars)
         {
-            Width = LeftPad + rows.Count * Slot + RightPad,
-            Height = TopPad + PlotHeight + BottomPad,
-        };
-        var baseY = TopPad + PlotHeight;
-
-        // 目盛り：左は金額（0〜最高値）、右は割引率（0〜100%）
-        AddLine(canvas, LeftPad, baseY, canvas.Width - RightPad, baseY, SaleLineBrush, 1, 0.6);
-        AddLine(canvas, LeftPad, TopPad, canvas.Width - RightPad, TopPad, SaleLineBrush, 1, 0.25);
-        AddText(canvas, "0円", 0, baseY - 8, 10, LeftPad - 6, TextAlignment.Right);
-        if (max is int top) AddText(canvas, $"{top:N0}円", 0, TopPad - 8, 10, LeftPad - 6, TextAlignment.Right);
-        AddText(canvas, "0%", canvas.Width - RightPad + 4, baseY - 8, 10);
-        AddText(canvas, "100%", canvas.Width - RightPad + 4, TopPad - 8, 10);
-
-        var points = new PointCollection();
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var r = rows[i];
-            var x = LeftPad + i * Slot + (Slot - BarWidth) / 2;
-            var tip = $"{r.Record.Name}\n{r.Record.Start:yyyy/MM/dd}〜{(r.Record.End is DateTime e ? e.ToString("yyyy/MM/dd") : "")}" +
-                      $"\n金額：{(r.Price is int p0 ? $"{p0:N0}円" : "読めない")}　割引率：{(r.Discount is int d0 ? $"{d0}%" : "読めない")}" +
-                      (r.Phase == SalePhase.Current ? "\n（開催中）" : "");
-
-            // 金額が読めない回も、マウスを乗せれば中身がわかるようにする（透明の当たり判定）
-            var hit = new Rectangle { Width = Slot, Height = PlotHeight + TopPad, Fill = Brushes.Transparent, ToolTip = tip };
-            Canvas.SetLeft(hit, LeftPad + i * Slot);
-            Canvas.SetTop(hit, 0);
-            canvas.Children.Add(hit);
-
-            if (r.Price is int price && max is int mx && mx > 0)
+            if (max is not int mx || mx <= 0) break;
+            var bh = Math.Max(2, ph * b.Row.Price!.Value / mx);
+            var bar = new Rectangle
             {
-                var h = Math.Max(2, PlotHeight * price / mx);
-                var strong = price == min || price == mx;
-                var bar = new Rectangle
-                {
-                    Width = BarWidth, Height = h, RadiusX = 2, RadiusY = 2,
-                    Fill = strong ? SaleBarStrongBrush : SaleBarBrush, ToolTip = tip,
-                };
-                Canvas.SetLeft(bar, x);
-                Canvas.SetTop(bar, baseY - h);
-                canvas.Children.Add(bar);
-                if (strong)
-                {
-                    var label = price == min && price == mx ? "最安" : price == min ? "最安" : "最高";
-                    AddText(canvas, label, LeftPad + i * Slot, baseY - h - 15, 10, Slot, TextAlignment.Center, bold: true);
-                }
-            }
-
-            if (r.Discount is int d)
-                points.Add(new Point(LeftPad + i * Slot + Slot / 2, baseY - PlotHeight * d / 100.0));
-
-            AddText(canvas, r.Record.Start.ToString("yy/MM"), LeftPad + i * Slot, baseY + 4, 10, Slot, TextAlignment.Center, opacity: 0.75);
+                Width = b.Width, Height = bh, RadiusX = 1.5, RadiusY = 1.5, Opacity = 0.85,
+                Fill = b.Strong ? SaleBarStrongBrush : SaleBarBrush, ToolTip = Tip(b.Row),
+            };
+            Place(bar, b.X, baseY - bh);
         }
 
         // 割引率の折れ線（読めない回は飛ばして、前後の点をつなぐ）
+        var points = new PointCollection(SaleChartLayout.Points(_rows, _store, start, end, LeftPad, pw)
+            .Select(p => new Point(p.X, baseY - ph * p.Discount / 100.0)));
         if (points.Count > 1)
-            canvas.Children.Add(new Polyline { Points = points, Stroke = SaleLineBrush, StrokeThickness = 2, IsHitTestVisible = false });
+            _canvas.Children.Add(new Polyline { Points = points, Stroke = SaleLineBrush, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false });
         foreach (var pt in points)
-        {
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = SaleLineBrush, IsHitTestVisible = false };
-            Canvas.SetLeft(dot, pt.X - 3);
-            Canvas.SetTop(dot, pt.Y - 3);
-            canvas.Children.Add(dot);
-        }
+            Place(new Ellipse { Width = 6, Height = 6, Fill = SaleLineBrush, IsHitTestVisible = false }, pt.X - 3, pt.Y - 3);
 
-        var scroller = new ScrollViewer
-        {
-            Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, MaxWidth = 1060, HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        scroller.PreviewMouseWheel += ChartScroller_PreviewMouseWheel;
-        panel.Children.Add(scroller);
-        return panel;
-    }
-
-    /// <summary>
-    /// グラフの上のホイール：ふだんはページ全体を縦にスクロールし、Shift＋ホイールでグラフを左右に動かす
-    /// （グラフの枠がホイールを受け取って止めてしまい、ページが下へ進まなくなるのを防ぐ）
-    /// </summary>
-    private static void ChartScroller_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
-    {
-        if (sender is not ScrollViewer inner) return;
-        e.Handled = true;
-        if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Shift)
-        {
-            inner.ScrollToHorizontalOffset(inner.HorizontalOffset - e.Delta);
-            return;
-        }
-        for (var p = VisualTreeHelper.GetParent(inner); p != null; p = VisualTreeHelper.GetParent(p))
-            if (p is ScrollViewer outer)
+        // 「最安」「最高」の文字（同じ年・同じ印は1つだけ）
+        if (max is int mx2 && mx2 > 0)
+            foreach (var b in bars.Where(b => b.Label != null))
             {
-                outer.ScrollToVerticalOffset(outer.VerticalOffset - e.Delta);
-                return;
+                var bh = Math.Max(2, ph * b.Row.Price!.Value / mx2);
+                AddText(b.Label!, b.X + b.Width / 2 - 20, Math.Max(0, baseY - bh - 15), 10, 40, TextAlignment.Center, bold: true);
             }
     }
 
-    private static void AddLine(Canvas c, double x1, double y1, double x2, double y2, Brush brush, double thickness, double opacity) =>
-        c.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = thickness, Opacity = opacity, IsHitTestVisible = false });
+    private static string Tip(SaleRow r) =>
+        $"{r.Record.Name}\n{r.Record.Start:yyyy/MM/dd}〜{(r.Record.End is DateTime e ? e.ToString("yyyy/MM/dd") : "")}" +
+        $"\n金額：{(r.Price is int p ? $"{p:N0}円" : "読めない")}　割引率：{(r.Discount is int d ? $"{d}%" : "読めない")}" +
+        (r.Phase == SalePhase.Current ? "\n（開催中）" : "");
 
-    private static void AddText(Canvas c, string text, double x, double y, double size, double width = double.NaN,
-        TextAlignment align = TextAlignment.Left, bool bold = false, double opacity = 0.85)
+    private void Place(UIElement e, double x, double y)
     {
-        var t = new TextBlock
+        Canvas.SetLeft(e, x);
+        Canvas.SetTop(e, y);
+        _canvas.Children.Add(e);
+    }
+
+    private void AddLine(double x1, double y1, double x2, double y2, Brush brush, double thickness, double opacity) =>
+        _canvas.Children.Add(new Line { X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = thickness, Opacity = opacity, IsHitTestVisible = false });
+
+    private void AddText(string text, double x, double y, double size, double width = double.NaN,
+        TextAlignment align = TextAlignment.Left, bool bold = false, double opacity = 0.85) =>
+        Place(new TextBlock
         {
             Text = text, FontSize = size, Width = width, TextAlignment = align, Opacity = opacity, IsHitTestVisible = false,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+        }, x, y);
+}
+
+/// <summary>セール情報のグラフを大きく見るウィンドウ（FANZA・DLsite を上下に。大きさを変えると描き直す。Ctrl＋ホイールで拡大縮小、倍率は覚えない）</summary>
+internal sealed class SaleChartWindow : Window
+{
+    private readonly SaleChart _fanza = new(SaleStore.Fanza, double.NaN);
+    private readonly SaleChart _dlsite = new(SaleStore.DLsite, double.NaN);
+    private readonly Grid _root = new() { Margin = new Thickness(12) };
+    private double _zoom = 1.0;
+
+    public SaleChartWindow(Window owner)
+    {
+        Owner = owner;
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(1200, area.Width);
+        Height = Math.Min(760, area.Height);
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _root.RowDefinitions.Add(new RowDefinition());
+        _root.RowDefinitions.Add(new RowDefinition());
+        Grid.SetRow(_dlsite, 1);
+        _root.Children.Add(_fanza);
+        _root.Children.Add(_dlsite);
+        Content = _root;
+        SetResourceReference(BackgroundProperty, SystemColors.WindowBrushKey);
+
+        PreviewMouseWheel += (_, e) =>
+        {
+            if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == 0) return;
+            SetZoom(TabZoomRules.Step(_zoom, e.Delta));
+            e.Handled = true;
         };
-        Canvas.SetLeft(t, x);
-        Canvas.SetTop(t, y);
-        c.Children.Add(t);
+        PreviewKeyDown += (_, e) =>
+        {
+            if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0
+                && e.Key is System.Windows.Input.Key.D0 or System.Windows.Input.Key.NumPad0)
+            {
+                SetZoom(1.0);
+                e.Handled = true;
+            }
+        };
+    }
+
+    private void SetZoom(double zoom)
+    {
+        _zoom = zoom;
+        _root.LayoutTransform = Math.Abs(zoom - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(zoom, zoom);
+    }
+
+    /// <summary>表示する作品を替える</summary>
+    public void ShowSales(string gameTitle, IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        Title = $"セール情報のグラフ：{gameTitle}";
+        _fanza.Update(rows, now);
+        _dlsite.Update(rows, now);
     }
 }
