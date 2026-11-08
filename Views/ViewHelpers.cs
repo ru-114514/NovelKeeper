@@ -54,6 +54,13 @@ internal static class ViewHelpers
         return m.Transform(new Point(p.X, p.Y));
     }
 
+    /// <summary>ブラウザで開く（http / https のときだけ）</summary>
+    public static void OpenUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp)) return;
+        Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+    }
+
     /// <summary>フォルダをエクスプローラーで開く（explorer.exe は Windows フォルダのものを指定する。同じ名前の偽物を使わないため）</summary>
     public static void OpenInExplorer(string folder)
     {

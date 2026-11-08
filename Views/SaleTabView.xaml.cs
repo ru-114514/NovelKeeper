@@ -23,6 +23,8 @@ public partial class SaleTabView : UserControl
     private readonly SaleChart _dlsiteChart = new(SaleStore.DLsite, 170);
     private SaleChartWindow? _chartWindow;
     private (string Title, IReadOnlyList<SaleRow> Rows, DateTime Now)? _shown;
+    private int? _shownGameId;                 // 「批評空間の作品ページを開く」と画像の作品
+    private CancellationTokenSource? _imageCts; // 画像の取得（別の作品を選んだら取りやめる）
 
     public SaleTabView()
     {
@@ -190,6 +192,8 @@ public partial class SaleTabView : UserControl
 
     private void ShowError(EgsGame game, string message)
     {
+        _shownGameId = game.Id;
+        _ = ShowImageAsync(game.Id);
         CloseChartWindow(); // 前の作品のグラフが残って見間違えないように
         ResultPanel.Visibility = Visibility.Visible;
         GameTitleText.Text = game.Title;
@@ -215,6 +219,8 @@ public partial class SaleTabView : UserControl
         DetailPanel.Visibility = Visibility.Visible;
         ErrorText.Visibility = Visibility.Collapsed;
         GameTitleText.Text = $"{game.Title}（{game.Brand}）";
+        _shownGameId = game.Id;
+        _ = ShowImageAsync(game.Id);
 
         // 判定
         var j = SaleStats.Judge(rows, now, listing);
@@ -281,6 +287,55 @@ public partial class SaleTabView : UserControl
         _chartWindow?.ShowSales(game.Title, rows, now); // 拡大ウィンドウを開いていれば、中身もこの作品にする
         RenderYears(SaleStats.CountByYear(rows, now));
         RenderSales(rows);
+    }
+
+    private void OpenEgsPage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_shownGameId is int id) OpenUrl(_host.Egs.GamePageUrl(id));
+    }
+
+    /// <summary>
+    /// 判定の左に、作品の画像を出す（一覧の詳細欄と同じ画像。保存済みならすぐ、なければ取得する）。
+    /// 画像の表示をオフにしているときは、差し替えた画像だけを出し、通信しない
+    /// </summary>
+    private async Task ShowImageAsync(int egsId)
+    {
+        _imageCts?.Cancel();
+        var cts = _imageCts = new CancellationTokenSource();
+        SaleImage.Source = null;
+        SaleImageInfo.Text = "";
+        SaleImageBox.Visibility = Visibility.Visible;
+
+        string? path;
+        if (!_host.Config.ShowImages) path = GameImageService.Custom(egsId);
+        else if ((path = GameImageService.Cached(egsId)) == null)
+        {
+            SaleImageInfo.Text = "画像を取得中…";
+            try { path = await _host.Images.GetAsync(egsId, cts.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                Log.Warn("セール情報の画像を取得できませんでした", ex);
+                path = null;
+            }
+            if (cts.IsCancellationRequested || _shownGameId != egsId) return;
+        }
+
+        if (path == null)
+        {
+            SaleImageBox.Visibility = Visibility.Collapsed; // 画像がない作品は、枠ごと隠して判定を広く見せる
+            return;
+        }
+        try
+        {
+            SaleImage.Source = ImageFile.Load(path, decodeWidth: 320);
+            SaleImageInfo.Text = "";
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("セール情報の画像を表示できませんでした", ex);
+            SaleImageBox.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void RenderSummary(SaleSummary s)

@@ -411,12 +411,5 @@ public partial class MainWindow : Window
         MainTabs.SelectedItem = LoginTab;
     }
 
-    // ================================================================
-
-    /// <summary>ブラウザで開く（http / https のときだけ）</summary>
-    private static void OpenUrl(string url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttps && u.Scheme != Uri.UriSchemeHttp)) return;
-        Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
-    }
+    private static void OpenUrl(string url) => ViewHelpers.OpenUrl(url);
 }

@@ -20,10 +20,23 @@
 
             <!-- 結果（作品を選ぶまでは隠す） -->
             <StackPanel x:Name="ResultPanel" Visibility="Collapsed" Margin="0,14,0,0">
-                <TextBlock x:Name="GameTitleText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" />
+                <DockPanel>
+                    <Button x:Name="OpenEgsPageButton" DockPanel.Dock="Right" Content="批評空間の作品ページを開く" Padding="10,3" Margin="12,0,0,0"
+                            VerticalAlignment="Center" Click="OpenEgsPage_Click" />
+                    <TextBlock x:Name="GameTitleText" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
 
-                <!-- 判定 -->
-                <Border x:Name="JudgeBorder" Margin="0,8,0,0" HorizontalAlignment="Stretch" Padding="12,8" CornerRadius="4" BorderThickness="1" BorderBrush="#40808080">
+                <!-- 画像（左）と判定 -->
+                <DockPanel Margin="0,8,0,0">
+                <Border x:Name="SaleImageBox" DockPanel.Dock="Left" Width="160" Margin="0,0,10,0" CornerRadius="4" BorderThickness="1"
+                        BorderBrush="#40808080" ClipToBounds="True" VerticalAlignment="Top" Visibility="Collapsed">
+                    <Grid MinHeight="100">
+                        <Image x:Name="SaleImage" Stretch="Uniform" MaxHeight="220" />
+                        <TextBlock x:Name="SaleImageInfo" Opacity="0.6" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6" />
+                    </Grid>
+                </Border>
+                <Border x:Name="JudgeBorder" HorizontalAlignment="Stretch" Padding="12,8" CornerRadius="4" BorderThickness="1" BorderBrush="#40808080">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <Border x:Name="PhaseBadge" CornerRadius="3" Padding="8,2" VerticalAlignment="Center">
@@ -39,6 +52,7 @@
                         <TextBlock x:Name="ErrorText" Foreground="#E03E3E" TextWrapping="Wrap" Visibility="Collapsed" />
                     </StackPanel>
                 </Border>
+                </DockPanel>
 
                 <StackPanel x:Name="DetailPanel">
                     <!-- まとめ -->
