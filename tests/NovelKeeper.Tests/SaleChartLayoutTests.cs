@@ -173,6 +173,24 @@ public class SaleChartLayoutTests
         Assert.Equal(expected, SaleChartLayout.TickHiddenByMinBadge(tick, min, 10000, 170));
     }
 
+    [Theory]
+    [InlineData(100.0, 30, 200, 120)]   // ふつうは最安値の札のすぐ下（中心が 20px 下）
+    [InlineData(195.0, 30, 200, 175)]   // 下に入りきらなければ、最安値の札のすぐ上
+    [InlineData(null, 30, 200, 115)]    // 最安値の札がなければ、グラフの縦のまん中
+    public void BundleBadgeCenter_BelowMinBadge(double? minCenter, double top, double bottom, double expected)
+    {
+        // 札の高さは 18px、すき間 2px。top〜bottom は札を置ける縦の範囲
+        Assert.Equal(expected, SaleChartLayout.BundleBadgeCenter(minCenter, top, bottom), 6);
+    }
+
+    [Theory]
+    [InlineData(100.0, 110.0, true)]
+    [InlineData(100.0, 120.0, false)]
+    public void TickHiddenByBadgeAt_WhenWithinBadgeHeight(double tickY, double badgeCenter, bool expected)
+    {
+        Assert.Equal(expected, SaleChartLayout.TickHiddenByBadgeAt(tickY, badgeCenter));
+    }
+
     [Fact]
     public void Unpriced_AreSalesWithoutPrice()
     {

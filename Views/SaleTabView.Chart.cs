@@ -110,11 +110,14 @@ internal sealed class SaleChart : DockPanel
         var (min, max) = SaleStats.PriceRange(_rows, _store);
         var top = SaleChartLayout.AxisTop(max ?? 0);
         double PriceY(int price) => baseY - ph * price / top;
+        double? minBadgeY = min is int m0 ? PriceY(m0) : null;
+        double? bundleBadgeY = SaleStats.HasBundle(_rows, _store) ? SaleChartLayout.BundleBadgeCenter(minBadgeY, 10, h - 2) : null;
         foreach (var tick in SaleChartLayout.PriceTicks(top))
         {
             var y = PriceY(tick);
             if (tick > 0) AddLine(LeftPad, y, LeftPad + pw, y, SaleLineBrush, 0.6, 0.35); // 薄い横線（0円は軸の線）
             if (min is int lo && SaleChartLayout.TickHiddenByMinBadge(tick, lo, top, ph)) continue; // 札を優先
+            if (bundleBadgeY is double by && SaleChartLayout.TickHiddenByBadgeAt(y, by)) continue;
             AddText($"{tick:N0}円", 0, y - 7, 10, LeftPad - 6, TextAlignment.Right);
         }
         AddText("100%", LeftPad + pw + 4, TopPad - 6, 10);
@@ -170,16 +173,24 @@ internal sealed class SaleChart : DockPanel
         {
             var y = PriceY(low);
             AddLine(LeftPad - 2, y, LeftPad + pw, y, SaleBarStrongBrush, 1.2, 0.9, dashed: true);
-            var badge = new Border
-            {
-                CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), BorderBrush = SaleBarStrongBrush,
-                Background = SaleBarStrongBrush, Padding = new Thickness(8, 1, 8, 2), IsHitTestVisible = false,
-                Child = new TextBlock { Text = $"最安値 {low:N0}円", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
-            };
-            badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var bw = badge.DesiredSize.Width;
-            Place(badge, Math.Max(0, LeftPad - 4 - bw), Math.Clamp(y - badge.DesiredSize.Height / 2, 0, h - badge.DesiredSize.Height));
+            PlaceBadge($"最安値 {low:N0}円", SaleBarStrongBrush, y, h);
         }
+        // まとめ買い歴あり：最安値の札のすぐ下に、別の色の札
+        if (bundleBadgeY is double bundleY) PlaceBadge("まとめ買い歴あり", SaleBundleBrush, bundleY, h);
+    }
+
+    /// <summary>左の目盛りの欄に、丸角の札を置く（右端をそろえ、縦は centerY をまん中に）</summary>
+    private void PlaceBadge(string text, Brush brush, double centerY, double h)
+    {
+        var badge = new Border
+        {
+            CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), BorderBrush = brush,
+            Background = brush, Padding = new Thickness(8, 1, 8, 2), IsHitTestVisible = false,
+            Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+        };
+        badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var bw = badge.DesiredSize.Width;
+        Place(badge, Math.Max(0, LeftPad - 4 - bw), Math.Clamp(centerY - badge.DesiredSize.Height / 2, 0, h - badge.DesiredSize.Height));
     }
 
     private static string Tip(SaleRow r) =>

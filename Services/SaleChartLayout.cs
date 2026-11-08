@@ -27,6 +27,23 @@ public static class SaleChartLayout
     public static List<int> PriceTicks(int top) =>
         Enumerable.Range(0, top / PriceStep + 1).Select(i => i * PriceStep).ToList();
 
+    private const double ChartBadgeHeight = 18; // グラフの左の札（最安値・まとめ買い歴あり）の高さ
+    private const double BadgeGap = 2;
+
+    /// <summary>
+    /// 「まとめ買い歴あり」の札の、縦のまん中の位置：最安値の札のすぐ下。下に入りきらなければすぐ上。
+    /// 最安値の札がなければ、札を置ける範囲（top〜bottom）の縦のまん中
+    /// </summary>
+    public static double BundleBadgeCenter(double? minBadgeCenter, double top, double bottom)
+    {
+        if (minBadgeCenter is not double m) return (top + bottom) / 2;
+        var step = ChartBadgeHeight + BadgeGap;
+        return m + step + ChartBadgeHeight / 2 <= bottom ? m + step : m - step;
+    }
+
+    /// <summary>目盛りの金額（高さ 13px ほど）が、その位置の札と重なるか（重なるなら、目盛りの金額は出さない）</summary>
+    public static bool TickHiddenByBadgeAt(double tickY, double badgeCenter) => Math.Abs(tickY - badgeCenter) < 16;
+
     /// <summary>目盛りの金額が、最安値の札と重なるか（重なるなら、目盛りの金額は出さずに札を優先する）</summary>
     public static bool TickHiddenByMinBadge(int tick, int min, int top, double plotHeight) =>
         top > 0 && Math.Abs(tick - min) * plotHeight / top < BadgeHeight;

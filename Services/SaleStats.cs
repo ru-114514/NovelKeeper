@@ -203,9 +203,16 @@ public static class SaleStats
     /// 記録が「10本で10,000円」のような書き方か、セール名に「まとめ買い」が入っているもの
     /// </summary>
     public static List<SaleRow> BundlesInLastYear(IReadOnlyList<SaleRow> rows, DateTime now) =>
-        Held(rows).Where(r => r.Record.Start > now.AddYears(-1)
-            && (BundleRx.IsMatch((r.Record.Content ?? "").Normalize(NormalizationForm.FormKC))
-                || r.Record.Name.Normalize(NormalizationForm.FormKC).Contains("まとめ買い"))).ToList();
+        Held(rows).Where(r => r.Record.Start > now.AddYears(-1) && IsBundle(r)).ToList();
+
+    /// <summary>まとめ買いのセールか：記録が「10本で10,000円」のような書き方か、セール名に「まとめ買い」が入っているもの</summary>
+    public static bool IsBundle(SaleRow r) =>
+        BundleRx.IsMatch((r.Record.Content ?? "").Normalize(NormalizationForm.FormKC))
+        || r.Record.Name.Normalize(NormalizationForm.FormKC).Contains("まとめ買い");
+
+    /// <summary>そのストアで、まとめ買いのセールが一度でもあったか（予定は入れない。グラフの「まとめ買い歴あり」の札）</summary>
+    public static bool HasBundle(IReadOnlyList<SaleRow> rows, SaleStore store) =>
+        Held(rows).Any(r => r.Record.Store == store && IsBundle(r));
 
     /// <summary>読めた金額の最安・最高（予定を除き、開催中は入れる）。store が null なら2ストア合わせて</summary>
     public static (int? Min, int? Max) PriceRange(IReadOnlyList<SaleRow> rows, SaleStore? store)

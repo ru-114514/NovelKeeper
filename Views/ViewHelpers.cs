@@ -21,6 +21,8 @@ internal static class ViewHelpers
     /// <summary>セール情報タブのグラフ：ふだんの棒（薄めの緑）、最安値・最高値の棒（濃い緑）、割引率の折れ線（灰色）</summary>
     public static readonly Brush SaleBarBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x8C, 0xCB, 0x9B)));
     public static readonly Brush SaleBarStrongBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x2E, 0x8B, 0x57)));
+    /// <summary>セール情報の「まとめ買い」の札（橙。最安値の緑と見分ける）</summary>
+    public static readonly Brush SaleBundleBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xD9, 0x82, 0x2B)));
     public static readonly Brush SaleLineBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x77, 0x77, 0x77)));
 
     /// <summary>カレンダー・ヒートマップの濃淡（0：なし 〜 4：いちばん長い）</summary>

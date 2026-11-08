@@ -392,23 +392,29 @@ public partial class SaleTabView : UserControl
                 {
                     period, name, Cell(r.Record.Content, maxWidth: 260),
                     r.Price is int p && !r.PointOnly && r.Phase != SalePhase.Upcoming && lowest[r.Record.Store] == p
-                        ? MinPriceBadge(p) : Cell(r.Price is int q ? $"{q:N0}円" : "", right: true),
+                        ? PriceWithBadge("最安値", SaleBarStrongBrush, p)
+                        : SaleStats.IsBundle(r) ? PriceWithBadge("まとめ買い", SaleBundleBrush, r.Price)
+                        : Cell(r.Price is int q ? $"{q:N0}円" : "", right: true),
                     Cell(r.Discount is int d ? $"{d}%" : "", right: true),
                 };
             }).ToList();
         FillTable(SaleGrid, header, body);
     }
 
-    /// <summary>最安値の行の金額：緑の丸角の札「最安値」（グラフの軸の札と同じ色。札に金額は入れない）と、その右に金額</summary>
-    private static TextBlock MinPriceBadge(int price)
+    /// <summary>
+    /// 金額の欄の札つきの表示：丸角の札（「最安値」は緑、「まとめ買い」は橙。グラフの札と同じ色。札に金額は入れない）と、
+    /// その右に金額（読めなければ札だけ）
+    /// </summary>
+    private static TextBlock PriceWithBadge(string label, Brush brush, int? price)
     {
         var t = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right };
         t.Inlines.Add(new InlineUIContainer(new Border
         {
-            CornerRadius = new CornerRadius(9), Background = SaleBarStrongBrush, Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(0, 0, 6, 0),
-            Child = new TextBlock { Text = "最安値", FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+            CornerRadius = new CornerRadius(9), Background = brush, Padding = new Thickness(7, 0, 7, 1),
+            Margin = new Thickness(0, 0, price == null ? 0 : 6, 0),
+            Child = new TextBlock { Text = label, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
         }) { BaselineAlignment = BaselineAlignment.Center });
-        t.Inlines.Add(new Run($"{price:N0}円"));
+        if (price is int p) t.Inlines.Add(new Run($"{p:N0}円"));
         return t;
     }
 

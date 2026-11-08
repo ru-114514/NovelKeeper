@@ -188,6 +188,26 @@ public class SaleStatsTests
         Assert.False(SaleStats.Judge(counted, Now).OnSale);
     }
 
+    [Theory]
+    [InlineData("10本で10,000円", "セール", true)]
+    [InlineData("", "【まとめ買い】10本選んで1万円", true)]
+    [InlineData("2,490円 50%OFF", "ファイナルセール", false)]
+    public void IsBundle_ByRecordOrName(string content, string name, bool expected)
+    {
+        var row = Assert.Single(Rows(R(SaleStore.Fanza, "2023-02-09", "2023-03-31", content, name)));
+        Assert.Equal(expected, SaleStats.IsBundle(row));
+    }
+
+    [Fact]
+    public void HasBundle_PerStore_ExcludesUpcoming()
+    {
+        var rows = Rows(
+            R(SaleStore.Fanza, "2015-02-09", "2015-03-31", "10本で10,000円"),   // 昔でも「まとめ買い歴あり」
+            R(SaleStore.DLsite, "2026-12-01", "2026-12-31", "10本で10,000円")); // 予定は入れない
+        Assert.True(SaleStats.HasBundle(rows, SaleStore.Fanza));
+        Assert.False(SaleStats.HasBundle(rows, SaleStore.DLsite));
+    }
+
     [Fact]
     public void Summarize_CountsSalesInLastTwoYears()
     {
