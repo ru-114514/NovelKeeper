@@ -288,7 +288,7 @@ public partial class SaleTabView : UserControl
         _shown = (game.Title, rows, now);
         _chartWindow?.ShowSales(game.Title, rows, now); // 拡大ウィンドウを開いていれば、中身もこの作品にする
         RenderYears(SaleStats.CountByYear(rows, now));
-        RenderSales(all);
+        RenderSales(all, rows);
     }
 
     private void OpenEgsPage_Click(object sender, RoutedEventArgs e)
@@ -368,8 +368,14 @@ public partial class SaleTabView : UserControl
         FillTable(YearGrid, header, body);
     }
 
-    private void RenderSales(List<SaleRow> rows)
+    /// <summary>セールの一覧（rows はすべて。金額がそのストアの最安値と同じ行は、グラフと同じ緑の札で「最安値」と出す）</summary>
+    private void RenderSales(List<SaleRow> rows, List<SaleRow> counted)
     {
+        var lowest = new Dictionary<SaleStore, int?>
+        {
+            [SaleStore.Fanza] = SaleStats.PriceRange(counted, SaleStore.Fanza).Min,
+            [SaleStore.DLsite] = SaleStats.PriceRange(counted, SaleStore.DLsite).Min,
+        };
         var header = new[] { Cell("時期", bold: true), Cell("セール名", bold: true), Cell("記録", bold: true), Cell("金額", bold: true), Cell("割引率", bold: true) };
         var body = rows.Count == 0
             ? new List<TextBlock[]> { new[] { Cell("記録なし", opacity: 0.7) } }
@@ -385,11 +391,25 @@ public partial class SaleTabView : UserControl
                 return new[]
                 {
                     period, name, Cell(r.Record.Content, maxWidth: 260),
-                    Cell(r.Price is int p ? $"{p:N0}円" : "", right: true),
+                    r.Price is int p && !r.PointOnly && r.Phase != SalePhase.Upcoming && lowest[r.Record.Store] == p
+                        ? MinPriceBadge(p) : Cell(r.Price is int q ? $"{q:N0}円" : "", right: true),
                     Cell(r.Discount is int d ? $"{d}%" : "", right: true),
                 };
             }).ToList();
         FillTable(SaleGrid, header, body);
+    }
+
+    /// <summary>最安値の行の金額：緑の丸角の札「最安値」（グラフの軸の札と同じ色。札に金額は入れない）と、その右に金額</summary>
+    private static TextBlock MinPriceBadge(int price)
+    {
+        var t = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right };
+        t.Inlines.Add(new InlineUIContainer(new Border
+        {
+            CornerRadius = new CornerRadius(9), Background = SaleBarStrongBrush, Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(0, 0, 6, 0),
+            Child = new TextBlock { Text = "最安値", FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+        }) { BaselineAlignment = BaselineAlignment.Center });
+        t.Inlines.Add(new Run($"{price:N0}円"));
+        return t;
     }
 
     /// <summary>「[FANZA]」「[DLsite]」をストアのイメージカラーで</summary>
