@@ -243,6 +243,17 @@ public class SaleStatsTests
         Assert.Equal(SaleRank.S, j.Rank);
     }
 
+    [Fact]
+    public void Judge_OnSale_FirstSaleEver_BothStoresAtOnce_IsS()
+    {
+        // 初めてのセールが FANZA と DLsite で同時に開催中（今年2回になる）でも、過去の記録がないので S
+        var j = SaleStats.Judge(Rows(
+            R(SaleStore.Fanza, "2026-11-01", "2026-11-30", "2,090円 50%OFF"),
+            R(SaleStore.DLsite, "2026-11-02", "2026-11-30", "2,090円 50%OFF")), Now);
+        Assert.True(j.OnSale);
+        Assert.Equal(SaleRank.S, j.Rank);
+    }
+
     [Theory]
     [InlineData(1, "S")]
     [InlineData(2, "A")]
@@ -328,6 +339,23 @@ public class SaleStatsTests
             Row("2", "残る", "2020-02-01 00:00:00", "2020-02-10 00:00:00", ""),
         });
         Assert.Equal(new[] { "残る" }, list.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void ToSaleRecords_AllRowsUnreadable_Throws()
+    {
+        // 列名や日時の書き方が変わって1件も読めないときに、「記録なし → S」と取り違えない
+        Assert.Throws<EgsException>(() => EgsClient.ToSaleRecords(new[]
+        {
+            Row("176", "日付なし", "", "", ""),
+            Row("2", "日付が変", "きのう", "", ""),
+        }));
+    }
+
+    [Fact]
+    public void ToSaleRecords_NoRows_IsEmpty()
+    {
+        Assert.Empty(EgsClient.ToSaleRecords(Array.Empty<Dictionary<string, string>>()));
     }
 
     [Fact]

@@ -102,12 +102,35 @@ public partial class SaleTabView
             canvas.Children.Add(dot);
         }
 
-        panel.Children.Add(new ScrollViewer
+        var scroller = new ScrollViewer
         {
             Content = canvas, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, MaxWidth = 1060, HorizontalAlignment = HorizontalAlignment.Left,
-        });
+        };
+        scroller.PreviewMouseWheel += ChartScroller_PreviewMouseWheel;
+        panel.Children.Add(scroller);
         return panel;
+    }
+
+    /// <summary>
+    /// グラフの上のホイール：ふだんはページ全体を縦にスクロールし、Shift＋ホイールでグラフを左右に動かす
+    /// （グラフの枠がホイールを受け取って止めてしまい、ページが下へ進まなくなるのを防ぐ）
+    /// </summary>
+    private static void ChartScroller_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer inner) return;
+        e.Handled = true;
+        if (System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Shift)
+        {
+            inner.ScrollToHorizontalOffset(inner.HorizontalOffset - e.Delta);
+            return;
+        }
+        for (var p = VisualTreeHelper.GetParent(inner); p != null; p = VisualTreeHelper.GetParent(p))
+            if (p is ScrollViewer outer)
+            {
+                outer.ScrollToVerticalOffset(outer.VerticalOffset - e.Delta);
+                return;
+            }
     }
 
     private static void AddLine(Canvas c, double x1, double y1, double x2, double y2, Brush brush, double thickness, double opacity) =>

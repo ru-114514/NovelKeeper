@@ -89,6 +89,7 @@ public partial class SaleTabView : UserControl
         if (_host.EgsBusy || !_host.BeginEgsWork())
         {
             SearchResultText.Text = BusyMessage;
+            ClearCandidateSelection(); // 選んだままだと、通信が終わってから同じ作品を選び直せない
             return;
         }
         CandidateList.IsEnabled = false;
@@ -106,12 +107,21 @@ public partial class SaleTabView : UserControl
             Log.Warn("セールの記録の取得に失敗", ex);
             ShowError(game, ex.Message);
             _host.SetStatus("セールの記録を取得できませんでした");
+            ClearCandidateSelection(); // 失敗したあと、同じ作品を選び直して取得し直せるように
         }
         finally
         {
             _host.EndEgsWork();
             CandidateList.IsEnabled = true;
         }
+    }
+
+    /// <summary>候補一覧の選択を外す（選択の変更で、また取得しに行かないようにして）</summary>
+    private void ClearCandidateSelection()
+    {
+        CandidateList.SelectionChanged -= CandidateList_SelectionChanged;
+        CandidateList.SelectedIndex = -1;
+        CandidateList.SelectionChanged += CandidateList_SelectionChanged;
     }
 
     private void ShowError(EgsGame game, string message)

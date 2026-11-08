@@ -389,6 +389,9 @@ public partial class EgsClient
             list.Add(new SaleRecord((SaleStore)store, r.GetValueOrDefault("name", ""), start, end, r.GetValueOrDefault("content", "")));
         }
         if (skipped > 0) Log.Warn($"セールの記録のうち {skipped} 件は、ストアか開始日時が読めないので使わなかった");
+        // 行はあるのに1件も読めないのは、ページの作りが変わったとき。「記録なし」と取り違えない
+        if (skipped > 0 && list.Count == 0)
+            throw new EgsException("批評空間のセールの記録を読み取れませんでした（ページの作りが変わった可能性があります）。");
         return list;
     }
 

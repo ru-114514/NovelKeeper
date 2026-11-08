@@ -196,6 +196,8 @@ public static class SaleStats
         };
 
         if (n <= 1) return new(true, SaleRank.S, Result(true, SaleRank.S, cmpText));
+        // 初めてのセール（2ストア同時で今年2回になる場合も）は、比べる過去がないので S
+        if (past.Count == 0) return new(true, SaleRank.S, Result(true, SaleRank.S, "初めてのセール"));
         if (cmp == Compare.Cheaper) return new(true, SaleRank.S, Result(true, SaleRank.S, cmpText));
         if (n == 2 && (cmp == Compare.Same || near))
             return new(true, SaleRank.A, Result(true, SaleRank.A, cmp == Compare.Same ? cmpText : $"今の割引率{curDiscount}%は過去最大{pastMaxDiscount}%に近い"));
