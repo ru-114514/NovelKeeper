@@ -372,6 +372,21 @@ public partial class EgsClient
         $"WHERE cg.game = {egsId} AND c.store IN (2, 176) " +
         "ORDER BY c.start_timestamp";
 
+    /// <summary>作品の、FANZA・DLsite の取り扱い（批評空間に登録されているストアの番号から）</summary>
+    public async Task<SaleListing> GetListingAsync(int egsId) => ToListing(await QueryAsync(ListingSql(egsId)));
+
+    /// <summary>取り扱いの取得の SQL（作品 ID は数値なので、そのまま埋め込む）</summary>
+    internal static string ListingSql(int egsId) => $"SELECT dmm, dmm_genre, dlsite_id FROM gamelist WHERE id = {egsId}";
+
+    /// <summary>SQL の結果の行を取り扱いにする。行がなければ例外（「取り扱いなし」と取り違えないため）</summary>
+    internal static SaleListing ToListing(IEnumerable<Dictionary<string, string>> rows)
+    {
+        var r = rows.FirstOrDefault() ?? throw new EgsException("批評空間に作品の情報が見つかりませんでした。");
+        return new SaleListing(
+            SaleStats.FanzaListing(r.GetValueOrDefault("dmm"), r.GetValueOrDefault("dmm_genre")),
+            SaleStats.DLsiteListing(r.GetValueOrDefault("dlsite_id")));
+    }
+
     /// <summary>SQL の結果の行をセールにする。知らないストア・開始日時が読めない行は捨てる</summary>
     internal static List<SaleRecord> ToSaleRecords(IEnumerable<Dictionary<string, string>> rows)
     {

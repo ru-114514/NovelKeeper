@@ -160,8 +160,9 @@ public partial class SaleTabView : UserControl
         try
         {
             var records = await _host.Egs.GetSalesAsync(game.Id);
+            var listing = await _host.Egs.GetListingAsync(game.Id); // 今のストアの取り扱い（批評空間の登録）
             var now = DateTime.Now;
-            Render(game, SaleStats.Classify(records, now), now);
+            Render(game, SaleStats.Classify(records, now), now, listing);
             _host.SetStatus($"「{game.Title}」のセールの記録を {records.Count} 件取得しました");
         }
         catch (Exception ex)
@@ -195,6 +196,8 @@ public partial class SaleTabView : UserControl
         PhaseBadge.Visibility = Visibility.Collapsed;
         RankText.Text = "";
         ReasonText.Text = "";
+        ListingText.Inlines.Clear();
+        FinalSaleText.Visibility = Visibility.Collapsed;
         BundleText.Visibility = Visibility.Collapsed;
         UpcomingText.Visibility = Visibility.Collapsed;
         ErrorText.Text = "セールの記録を取得できませんでした：" + message;
@@ -206,7 +209,7 @@ public partial class SaleTabView : UserControl
     // 表示
     // ================================================================
 
-    private void Render(EgsGame game, List<SaleRow> rows, DateTime now)
+    private void Render(EgsGame game, List<SaleRow> rows, DateTime now, SaleListing listing)
     {
         ResultPanel.Visibility = Visibility.Visible;
         DetailPanel.Visibility = Visibility.Visible;
@@ -214,12 +217,33 @@ public partial class SaleTabView : UserControl
         GameTitleText.Text = $"{game.Title}（{game.Brand}）";
 
         // 判定
-        var j = SaleStats.Judge(rows, now);
+        var j = SaleStats.Judge(rows, now, listing);
         PhaseBadge.Visibility = Visibility.Visible;
         PhaseText.Text = j.OnSale ? "セール期間中" : "セール期間外";
         PhaseBadge.Background = j.OnSale ? SaleBarStrongBrush : SaleLineBrush;
-        RankText.Text = $"{j.Rank}「{SaleStats.RankLabel(j.Rank)}」";
+        RankText.Text = j.Rank is SaleRank rank ? $"{rank}「{SaleStats.RankLabel(rank)}」" : j.NoRankLabel ?? "";
         ReasonText.Text = j.Reason;
+
+        // 取り扱い：ストアごとに（批評空間の登録なので、実際の状態より遅れることがある）
+        ListingText.Inlines.Clear();
+        ListingText.Inlines.Add(new Run("取り扱い："));
+        ListingText.Inlines.Add(StoreRun(SaleStore.Fanza));
+        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.Fanza)}　／　"));
+        ListingText.Inlines.Add(StoreRun(SaleStore.DLsite));
+        ListingText.Inlines.Add(new Run($" {SaleStats.ListingLabel(listing.DLsite)}"));
+        ListingText.Inlines.Add(new Run("　※批評空間の登録情報による") { FontSize = 11, Foreground = SaleLineBrush });
+
+        // 補足：いちばん新しいセールが「ファイナルセール」などなら、販売終了の可能性を知らせる
+        var final = SaleStats.FinalSale(rows);
+        FinalSaleText.Inlines.Clear();
+        FinalSaleText.Visibility = final == null ? Visibility.Collapsed : Visibility.Visible;
+        if (final != null)
+        {
+            FinalSaleText.Inlines.Add(new Run("補足：販売終了の可能性") { FontWeight = FontWeights.Bold });
+            FinalSaleText.Inlines.Add(new Run("（最後のセール："));
+            FinalSaleText.Inlines.Add(StoreRun(final.Record.Store));
+            FinalSaleText.Inlines.Add(new Run($" {final.Record.Start:yyyy年M月}『{final.Record.Name}』）"));
+        }
 
         // 補足：直近1年でまとめ買いの対象になっていれば知らせる（ランクは変えない）
         var bundles = SaleStats.BundlesInLastYear(rows, now);

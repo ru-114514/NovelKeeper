@@ -48,8 +48,8 @@ public class SaleStatsTests
 
     private static DateTime D(string s) => DateTime.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
 
-    private static SaleRecord R(SaleStore store, string start, string? end, string content = "") =>
-        new(store, "セール", D(start), end == null ? null : D(end), content);
+    private static SaleRecord R(SaleStore store, string start, string? end, string content = "", string name = "セール") =>
+        new(store, name, D(start), end == null ? null : D(end), content);
 
     private static List<SaleRow> Rows(params SaleRecord[] records) => SaleStats.Classify(records, Now);
 
@@ -290,19 +290,107 @@ public class SaleStatsTests
     }
 
     [Fact]
-    public void Judge_OffSale_NoSales_IsS()
+    public void Judge_NoSales_IsNotSaleTarget_WithoutRank()
     {
+        // 過去にセールが一度もない作品は、ランクを付けずに「過去セール非対象」とだけ出す
         var j = SaleStats.Judge(new List<SaleRow>(), Now);
         Assert.False(j.OnSale);
-        Assert.Equal(SaleRank.S, j.Rank);
+        Assert.Null(j.Rank);
+        Assert.Equal("過去セール非対象", j.NoRankLabel);
     }
 
     [Fact]
-    public void Judge_OffSale_OnlyUpcoming_IsS()
+    public void Judge_OnlyUpcoming_IsNotSaleTarget()
     {
         var j = SaleStats.Judge(Rows(R(SaleStore.Fanza, "2026-12-01", "2026-12-31", "1,000円 50%OFF")), Now);
-        Assert.False(j.OnSale);
+        Assert.Null(j.Rank);
+        Assert.Equal("過去セール非対象", j.NoRankLabel);
+    }
+
+    // ---- ストアの取り扱い（批評空間の登録） ----
+
+    [Theory]
+    [InlineData("587tgi5011", "mono", StoreListing.PackageOnly)]
+    [InlineData("vsat_0123", "digital", StoreListing.Download)]
+    [InlineData("vsat_0123", "", StoreListing.Download)]  // 種類が空：販売中とみなす（ランクを隠しすぎないように）
+    [InlineData("", "digital", StoreListing.None)]
+    [InlineData(" ", "", StoreListing.None)]
+    public void FanzaListing_FromIdAndGenre(string dmm, string genre, StoreListing expected)
+    {
+        Assert.Equal(expected, SaleStats.FanzaListing(dmm, genre));
+    }
+
+    [Theory]
+    [InlineData("VJ012345", StoreListing.Download)]
+    [InlineData("", StoreListing.None)]
+    public void DLsiteListing_FromId(string id, StoreListing expected)
+    {
+        Assert.Equal(expected, SaleStats.DLsiteListing(id));
+    }
+
+    [Fact]
+    public void Judge_NoDownloadAnywhere_PackageOnly()
+    {
+        // 過去にセールがあっても、どちらのストアにもダウンロード版の登録がなければランクは出さない（例：BALDR SKY）
+        var j = SaleStats.Judge(RankCase(1, 1500, 70, onSale: false), Now, new SaleListing(StoreListing.PackageOnly, StoreListing.None));
+        Assert.Null(j.Rank);
+        Assert.Equal("パッケージ版のみ", j.NoRankLabel);
+    }
+
+    [Fact]
+    public void Judge_NoListingAnywhere_NotHandled()
+    {
+        var j = SaleStats.Judge(RankCase(1, 1500, 70, onSale: false), Now, new SaleListing(StoreListing.None, StoreListing.None));
+        Assert.Null(j.Rank);
+        Assert.Equal("取り扱いなし", j.NoRankLabel);
+    }
+
+    [Fact]
+    public void Judge_UsesOnlyStoresWithDownload()
+    {
+        // FANZA は取り扱いなし（セールは年4回あった）、DLsite は年1回 → DLsite だけで判定して S
+        var list = new List<SaleRecord>();
+        foreach (var y in new[] { 2023, 2024, 2025 })
+        {
+            for (var k = 0; k < 4; k++)
+                list.Add(R(SaleStore.Fanza, $"{y}-0{k + 1}-01", $"{y}-0{k + 1}-10", "1,500円 70%OFF"));
+            list.Add(R(SaleStore.DLsite, $"{y}-06-01", $"{y}-06-10", "1,500円 70%OFF"));
+        }
+        var rows = SaleStats.Classify(list, Now);
+        Assert.Equal(SaleRank.C, SaleStats.Judge(rows, Now).Rank); // 両方あるとき：年5回で C
+        var j = SaleStats.Judge(rows, Now, new SaleListing(StoreListing.None, StoreListing.Download));
         Assert.Equal(SaleRank.S, j.Rank);
+        Assert.Contains("年1回", j.Reason);
+    }
+
+    [Fact]
+    public void Judge_SalesOnlyOnUnlistedStore_IsNotSaleTarget()
+    {
+        // セールは FANZA だけで、FANZA は今は取り扱いなし。DLsite は売っているがセールなし → 過去セール非対象
+        var j = SaleStats.Judge(RankCase(2, 1500, 70, onSale: false), Now, new SaleListing(StoreListing.None, StoreListing.Download));
+        Assert.Null(j.Rank);
+        Assert.Equal("過去セール非対象", j.NoRankLabel);
+    }
+
+    [Fact]
+    public void FinalSale_FindsLatestSaleNamedAsClosing()
+    {
+        var rows = Rows(
+            R(SaleStore.Fanza, "2022-12-23", "2023-01-05", "498円 90%OFF", "クリスマスキャンペーン"),
+            R(SaleStore.Fanza, "2023-03-23", "2023-03-31", "2,490円 50%OFF", "戯画/プロカン ファイナルセール 第3弾"));
+        var hit = SaleStats.FinalSale(rows);
+        Assert.NotNull(hit);
+        Assert.Equal(D("2023-03-23"), hit!.Record.Start);
+    }
+
+    [Fact]
+    public void FinalSale_IgnoresOrdinaryWordsAndOlderClosingSales()
+    {
+        // 「最終日」「最終週」はふつうのセールの言い回し。いちばん新しいセールでなければ出さない
+        Assert.Null(SaleStats.FinalSale(Rows(R(SaleStore.Fanza, "2025-03-01", "2025-03-10", "", "春セール最終日"))));
+        Assert.Null(SaleStats.FinalSale(Rows(
+            R(SaleStore.Fanza, "2023-03-23", "2023-03-31", "", "ファイナルセール"),
+            R(SaleStore.Fanza, "2025-03-01", "2025-03-10", "", "春セール"))));
     }
 
     [Fact]
@@ -326,6 +414,29 @@ public class SaleStatsTests
         Assert.Contains("cg.game = 1347", sql);
         Assert.Contains("c.store IN (2, 176)", sql);
         Assert.Contains("ORDER BY c.start_timestamp", sql);
+    }
+
+    [Fact]
+    public void ListingSql_ReadsStoreIdsOfTheGame()
+    {
+        var sql = EgsClient.ListingSql(9979);
+        Assert.Contains("dmm_genre", sql);
+        Assert.Contains("dlsite_id", sql);
+        Assert.Contains("WHERE id = 9979", sql);
+    }
+
+    [Fact]
+    public void ToListing_ConvertsRow()
+    {
+        var l = EgsClient.ToListing(new[] { new Dictionary<string, string> { ["dmm"] = "587tgi5011", ["dmm_genre"] = "mono", ["dlsite_id"] = "" } });
+        Assert.Equal(new SaleListing(StoreListing.PackageOnly, StoreListing.None), l);
+    }
+
+    [Fact]
+    public void ToListing_NoRow_Throws()
+    {
+        // 作品が見つからないのに「取り扱いなし」と出さないように
+        Assert.Throws<EgsException>(() => EgsClient.ToListing(Array.Empty<Dictionary<string, string>>()));
     }
 
     private static Dictionary<string, string> Row(string store, string name, string start, string end, string content) => new()

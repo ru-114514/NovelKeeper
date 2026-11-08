@@ -35,8 +35,23 @@ public record SaleSummary(
 /// <summary>急ぐ必要性のランク</summary>
 public enum SaleRank { S, A, B, C }
 
-/// <summary>判定：セール期間中か、ランク、そのランクになった理由（1行）</summary>
-public record SaleJudgement(bool OnSale, SaleRank Rank, string Reason);
+/// <summary>
+/// 判定：セール期間中か、ランク、そのランクになった理由（1行）。
+/// ランクを付けないとき（取り扱いなし・パッケージ版のみ・過去セール非対象）は Rank が null で、NoRankLabel にその表示が入る
+/// </summary>
+public record SaleJudgement(bool OnSale, SaleRank? Rank, string Reason, string? NoRankLabel = null);
+
+/// <summary>ストアの取り扱い（批評空間の登録から）：ダウンロード版の登録あり／パッケージ版（FANZA の通販）だけ／登録なし</summary>
+public enum StoreListing { Download, PackageOnly, None }
+
+/// <summary>FANZA・DLsite それぞれの取り扱い</summary>
+public record SaleListing(StoreListing Fanza, StoreListing DLsite)
+{
+    /// <summary>両方ともダウンロード版の登録あり（取り扱いを調べないときの扱い）</summary>
+    public static readonly SaleListing BothDownload = new(StoreListing.Download, StoreListing.Download);
+
+    public StoreListing For(SaleStore store) => store == SaleStore.Fanza ? Fanza : DLsite;
+}
 
 /// <summary>
 /// セール情報タブの計算：記録の読み取り・開催中の判定・年ごとの回数・まとめ・急ぐ必要性のランク。
@@ -48,6 +63,8 @@ public static class SaleStats
 
     // まとめ買い（「10本で10,000円」など）は1本の値段ではないので読まない
     private static readonly Regex BundleRx = new(@"\d+\s*(本|点|作品)\s*で");
+    // 販売を終える前のセールの名前（「最終日」「最終週」のような、ふつうのセールの言い回しは入れない）
+    private static readonly Regex FinalSaleRx = new(@"ファイナルセール|最終セール|最終まとめ|販売終了|配信終了");
     private static readonly Regex PriceRx = new(@"([\d,]+)\s*円");
     // 直後に「ポイント」「pt」「還元」が付く % は値引きではないので除く
     // 小数（12.5%）も読む（整数に四捨五入する）。数字の途中から読み始めないよう、前に数字・小数点がないところから
@@ -169,13 +186,69 @@ public static class SaleStats
         return prices.Count == 0 ? (null, null) : (prices.Min(), prices.Max());
     }
 
+    /// <summary>FANZA の取り扱い：商品の番号が空なら登録なし。種類が「mono」（通販）ならパッケージ版だけ、ほかはダウンロード版</summary>
+    public static StoreListing FanzaListing(string? dmm, string? genre) =>
+        string.IsNullOrWhiteSpace(dmm) ? StoreListing.None
+        : string.Equals(genre?.Trim(), "mono", StringComparison.OrdinalIgnoreCase) ? StoreListing.PackageOnly
+        : StoreListing.Download;
+
+    /// <summary>DLsite の取り扱い：番号があればダウンロード版</summary>
+    public static StoreListing DLsiteListing(string? id) => string.IsNullOrWhiteSpace(id) ? StoreListing.None : StoreListing.Download;
+
+    /// <summary>取り扱いの表示（「ダウンロード版」「パッケージ版のみ」「取り扱いなし」）</summary>
+    public static string ListingLabel(StoreListing l) => l switch
+    {
+        StoreListing.Download => "ダウンロード版",
+        StoreListing.PackageOnly => "パッケージ版のみ",
+        _ => "取り扱いなし",
+    };
+
+    /// <summary>
+    /// 販売を終える前のセールらしいもの：ストアごとのいちばん新しいセール（予定を除く）のうち、
+    /// 名前が「ファイナルセール」「最終まとめ」などのもの（いちばん新しいものを1つ。なければ null）
+    /// </summary>
+    public static SaleRow? FinalSale(IReadOnlyList<SaleRow> rows) =>
+        Held(rows).GroupBy(r => r.Record.Store)
+            .Select(g => g.OrderByDescending(r => r.Record.Start).First())
+            .Where(r => FinalSaleRx.IsMatch(r.Record.Name.Normalize(NormalizationForm.FormKC)))
+            .OrderByDescending(r => r.Record.Start).FirstOrDefault();
+
     private enum Compare { Cheaper, Same, Higher, Unknown }
 
     /// <summary>
-    /// 急ぐ必要性のランク。上から順に見て、最初に当てはまったものにする。
+    /// 取り扱いを考えた判定。上から順に：
+    /// 1. どちらのストアにもダウンロード版の登録がない → 「パッケージ版のみ」（FANZA の通販があれば）か「取り扱いなし」
+    /// 2. ダウンロード版の登録があるストアで、セールが一度もない → 「過去セール非対象」
+    /// 3. それ以外 → ダウンロード版の登録があるストアのセールだけで、ランクを決める
+    /// </summary>
+    public static SaleJudgement Judge(IReadOnlyList<SaleRow> rows, DateTime now, SaleListing listing)
+    {
+        var onSale = rows.Any(r => r.Phase == SalePhase.Current);
+        var phase = onSale ? "セール期間中" : "セール期間外";
+        var stores = new[] { SaleStore.Fanza, SaleStore.DLsite }.Where(s => listing.For(s) == StoreListing.Download).ToList();
+        if (stores.Count == 0)
+        {
+            var label = listing.Fanza == StoreListing.PackageOnly ? "パッケージ版のみ" : "取り扱いなし";
+            return new(onSale, null, $"{phase}・どちらのストアにもダウンロード版の登録がない", label);
+        }
+        var usable = rows.Where(r => stores.Contains(r.Record.Store)).ToList();
+        if (!Held(usable).Any())
+        {
+            var where = stores.Count == 2 ? "" : $"（ダウンロード版の登録がある{StoreName(stores[0])}で）";
+            return new(onSale, null, $"{phase}・セールの記録なし{where}", "過去セール非対象");
+        }
+        var j = JudgeRank(usable, now);
+        return stores.Count == 2 ? j : j with { Reason = j.Reason + $"（{StoreName(stores[0])}のセールだけで判定）" };
+    }
+
+    /// <summary>両方のストアにダウンロード版の登録があるとして判定する</summary>
+    public static SaleJudgement Judge(IReadOnlyList<SaleRow> rows, DateTime now) => Judge(rows, now, SaleListing.BothDownload);
+
+    /// <summary>
+    /// 急ぐ必要性のランク（セールの記録が1回以上あるとき）。上から順に見て、最初に当てはまったものにする。
     /// 「過去」は開催中を除いた終わったセール。比べるのは金額（どちらかが読めなければ割引率）
     /// </summary>
-    public static SaleJudgement Judge(IReadOnlyList<SaleRow> rows, DateTime now)
+    private static SaleJudgement JudgeRank(IReadOnlyList<SaleRow> rows, DateTime now)
     {
         var n = YearlyTimes(CountByYear(rows, now)).Times;
         var current = rows.Where(r => r.Phase == SalePhase.Current).ToList();
@@ -185,7 +258,7 @@ public static class SaleStats
         if (current.Count == 0)
         {
             var rank = n <= 1 ? SaleRank.S : n == 2 ? SaleRank.A : n == 3 ? SaleRank.B : SaleRank.C;
-            return new(false, rank, Result(false, rank, n == 0 ? "セールの記録なし" : ""));
+            return new(false, rank, Result(false, rank, ""));
         }
 
         var past = rows.Where(r => r.Phase == SalePhase.Past).ToList();
