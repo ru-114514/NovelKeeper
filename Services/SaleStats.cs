@@ -10,6 +10,34 @@ public enum SaleStore { DLsite = 2, Fanza = 176 }
 /// <summary>セールの記録から読み取った金額（円）と割引率（%）。読めなかったものは null</summary>
 public readonly record struct SaleReading(int? Price, int? Discount);
 
+/// <summary>批評空間のセール1回分（ストア・セール名・開始・終了・作品ごとの記録）</summary>
+public record SaleRecord(SaleStore Store, string Name, DateTime Start, DateTime? End, string Content);
+
+/// <summary>終わったセール／開催中のセール／まだ始まっていないセール（予定）</summary>
+public enum SalePhase { Past, Current, Upcoming }
+
+/// <summary>表の1行：セールと、その開催状況、記録から読み取った金額・割引率</summary>
+public record SaleRow(SaleRecord Record, SalePhase Phase, int? Price, int? Discount);
+
+/// <summary>年ごとの開催回数（開始日の年で数える）</summary>
+public record YearCount(int Year, int Fanza, int DLsite, bool IsThisYear)
+{
+    public int Total => Fanza + DLsite;
+}
+
+/// <summary>まとめ欄の値（予定は入れない。開催中は入れる）</summary>
+public record SaleSummary(
+    int TotalCount, double? YearlyAverage, int Times,
+    IReadOnlyList<(int Month, int Count)> TopMonths,
+    (int Discount, int Count)? TopDiscount, (int Price, int Count)? TopPrice,
+    int? MinPrice, int? MaxPrice);
+
+/// <summary>急ぐ必要性のランク</summary>
+public enum SaleRank { S, A, B, C }
+
+/// <summary>判定：セール期間中か、ランク、そのランクになった理由（1行）</summary>
+public record SaleJudgement(bool OnSale, SaleRank Rank, string Reason);
+
 /// <summary>
 /// セール情報タブの計算：記録の読み取り・開催中の判定・年ごとの回数・まとめ・急ぐ必要性のランク。
 /// 画面や通信には触れない。「今」の時刻は引数で受け取る
@@ -48,6 +76,132 @@ public static class SaleStats
             discount = (int)Math.Round(100.0 * (1 - (double)after / before), MidpointRounding.AwayFromZero);
 
         return new(price, discount);
+    }
+
+    public static string RankLabel(SaleRank r) => r switch
+    {
+        SaleRank.S => "最優先",
+        SaleRank.A => "優先度高",
+        SaleRank.B => "優先度中",
+        _ => "優先度低",
+    };
+
+    /// <summary>
+    /// 開催状況を付け、記録を読み取って、開始日時の古い順に並べる。
+    /// 開催中は「開始 ≦ 今 ＜ 終了」。終了日時が空のものは開催中にしない。開始が今より後は予定
+    /// </summary>
+    public static List<SaleRow> Classify(IEnumerable<SaleRecord> records, DateTime now) =>
+        records.OrderBy(r => r.Start).Select(r =>
+        {
+            var phase = r.Start > now ? SalePhase.Upcoming
+                : r.End is DateTime end && now < end ? SalePhase.Current
+                : SalePhase.Past;
+            var read = ParseRecord(r.Content);
+            return new SaleRow(r, phase, read.Price, read.Discount);
+        }).ToList();
+
+    /// <summary>予定を除いた行（集計に使う）</summary>
+    private static IEnumerable<SaleRow> Held(IEnumerable<SaleRow> rows) => rows.Where(r => r.Phase != SalePhase.Upcoming);
+
+    /// <summary>年ごとの開催回数。最初にセールがあった年から今年まで、0回の年も入れる。予定は数えない</summary>
+    public static List<YearCount> CountByYear(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        var held = Held(rows).ToList();
+        if (held.Count == 0) return new();
+        var first = held.Min(r => r.Record.Start.Year);
+        var last = Math.Max(now.Year, held.Max(r => r.Record.Start.Year));
+        return Enumerable.Range(first, last - first + 1).Select(y => new YearCount(y,
+            held.Count(r => r.Record.Start.Year == y && r.Record.Store == SaleStore.Fanza),
+            held.Count(r => r.Record.Start.Year == y && r.Record.Store == SaleStore.DLsite),
+            y == now.Year)).ToList();
+    }
+
+    /// <summary>
+    /// 年平均（最初の年〜去年。今年は途中なので入れない）と、判定に使う「年○回」（四捨五入）。
+    /// 去年までの年がないときは、今年の回数を使う
+    /// </summary>
+    public static (double? Average, int Times) YearlyTimes(IReadOnlyList<YearCount> years)
+    {
+        var done = years.Where(y => !y.IsThisYear).ToList();
+        if (done.Count == 0) return (null, years.Where(y => y.IsThisYear).Sum(y => y.Total));
+        var avg = done.Average(y => (double)y.Total);
+        return (avg, (int)Math.Round(avg, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>まとめ欄（頻度・最も多い月・最も多い割引率と金額・最安値・最高値）</summary>
+    public static SaleSummary Summarize(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        var held = Held(rows).ToList();
+        var (avg, times) = YearlyTimes(CountByYear(rows, now));
+
+        var months = held.GroupBy(r => r.Record.Start.Month).Select(g => (Month: g.Key, Count: g.Count())).ToList();
+        var topMonths = months.Count == 0 ? new List<(int, int)>()
+            : months.Where(m => m.Count == months.Max(x => x.Count)).OrderBy(m => m.Month).Select(m => (m.Month, m.Count)).ToList();
+
+        // 同じ回数なら、割引率は大きいほう・金額は安いほう（買う側にうれしいほう）を出す
+        var topDiscount = held.Where(r => r.Discount != null).GroupBy(r => r.Discount!.Value)
+            .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key)
+            .Select(g => ((int, int)?)(g.Key, g.Count())).FirstOrDefault();
+        var topPrice = held.Where(r => r.Price != null).GroupBy(r => r.Price!.Value)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g => ((int, int)?)(g.Key, g.Count())).FirstOrDefault();
+
+        var (min, max) = PriceRange(rows, null);
+        return new SaleSummary(held.Count, avg, times, topMonths, topDiscount, topPrice, min, max);
+    }
+
+    /// <summary>読めた金額の最安・最高（予定を除き、開催中は入れる）。store が null なら2ストア合わせて</summary>
+    public static (int? Min, int? Max) PriceRange(IReadOnlyList<SaleRow> rows, SaleStore? store)
+    {
+        var prices = Held(rows).Where(r => store == null || r.Record.Store == store).Select(r => r.Price).OfType<int>().ToList();
+        return prices.Count == 0 ? (null, null) : (prices.Min(), prices.Max());
+    }
+
+    private enum Compare { Cheaper, Same, Higher, Unknown }
+
+    /// <summary>
+    /// 急ぐ必要性のランク。上から順に見て、最初に当てはまったものにする。
+    /// 「過去」は開催中を除いた終わったセール。比べるのは金額（どちらかが読めなければ割引率）
+    /// </summary>
+    public static SaleJudgement Judge(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        var n = YearlyTimes(CountByYear(rows, now)).Times;
+        var current = rows.Where(r => r.Phase == SalePhase.Current).ToList();
+        string Result(bool onSale, SaleRank rank, string why) =>
+            $"{(onSale ? "セール期間中" : "セール期間外")}・年{n}回{(why == "" ? "" : "・" + why)} → {rank} {RankLabel(rank)}";
+
+        if (current.Count == 0)
+        {
+            var rank = n <= 1 ? SaleRank.S : n == 2 ? SaleRank.A : n == 3 ? SaleRank.B : SaleRank.C;
+            return new(false, rank, Result(false, rank, n == 0 ? "セールの記録なし" : ""));
+        }
+
+        var past = rows.Where(r => r.Phase == SalePhase.Past).ToList();
+        int? Min(IEnumerable<int?> v) => v.OfType<int>().Select(x => (int?)x).Min();
+        int? Max(IEnumerable<int?> v) => v.OfType<int>().Select(x => (int?)x).Max();
+        var curPrice = Min(current.Select(r => r.Price));
+        var curDiscount = Max(current.Select(r => r.Discount));
+        var pastMin = Min(past.Select(r => r.Price));
+        var pastMaxDiscount = Max(past.Select(r => r.Discount));
+
+        var cmp = curPrice is int p && pastMin is int m ? (p < m ? Compare.Cheaper : p == m ? Compare.Same : Compare.Higher)
+            : curDiscount is int d && pastMaxDiscount is int dm ? (d > dm ? Compare.Cheaper : d == dm ? Compare.Same : Compare.Higher)
+            : Compare.Unknown;
+        var near = curDiscount is int cd && pastMaxDiscount is int pd && cd >= pd - 10;
+        var cmpText = cmp switch
+        {
+            Compare.Cheaper => curPrice != null && pastMin != null ? $"今の価格{curPrice:N0}円は過去最安値{pastMin:N0}円より安い" : $"今の割引率{curDiscount}%は過去最大{pastMaxDiscount}%より大きい",
+            Compare.Same => curPrice != null && pastMin != null ? $"今の価格{curPrice:N0}円は過去最安値と同じ" : $"今の割引率{curDiscount}%は過去最大と同じ",
+            _ => "",
+        };
+
+        if (n <= 1) return new(true, SaleRank.S, Result(true, SaleRank.S, cmpText));
+        if (cmp == Compare.Cheaper) return new(true, SaleRank.S, Result(true, SaleRank.S, cmpText));
+        if (n == 2 && (cmp == Compare.Same || near))
+            return new(true, SaleRank.A, Result(true, SaleRank.A, cmp == Compare.Same ? cmpText : $"今の割引率{curDiscount}%は過去最大{pastMaxDiscount}%に近い"));
+        if (n == 3 && cmp == Compare.Same) return new(true, SaleRank.B, Result(true, SaleRank.B, cmpText));
+        return new(true, SaleRank.C, Result(true, SaleRank.C, cmp == Compare.Higher && curPrice != null && pastMin != null
+            ? $"今の価格{curPrice:N0}円は過去最安値{pastMin:N0}円より高い" : cmpText));
     }
 
     private static int? ToInt(string digits) =>
