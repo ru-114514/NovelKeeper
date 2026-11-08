@@ -296,7 +296,8 @@ public partial class SaleTabView : UserControl
 
     /// <summary>
     /// 判定の左に、作品の画像を出す（一覧の詳細欄と同じ画像。保存済みならすぐ、なければ取得する）。
-    /// 画像の表示をオフにしているときは、差し替えた画像だけを出し、通信しない
+    /// 画像の表示をオフにしているときは、差し替えた画像だけを出し、通信しない。
+    /// 枠の大きさは固定で、画像がないときも「NO IMAGE」を出して同じ場所を取る（判定の枠の位置を変えない）
     /// </summary>
     private async Task ShowImageAsync(int egsId)
     {
@@ -304,7 +305,6 @@ public partial class SaleTabView : UserControl
         var cts = _imageCts = new CancellationTokenSource();
         SaleImage.Source = null;
         SaleImageInfo.Text = "";
-        SaleImageBox.Visibility = Visibility.Visible;
 
         string? path;
         if (!_host.Config.ShowImages) path = GameImageService.Custom(egsId);
@@ -323,7 +323,7 @@ public partial class SaleTabView : UserControl
 
         if (path == null)
         {
-            SaleImageBox.Visibility = Visibility.Collapsed; // 画像がない作品は、枠ごと隠して判定を広く見せる
+            SaleImageInfo.Text = "NO IMAGE";
             return;
         }
         try
@@ -334,7 +334,7 @@ public partial class SaleTabView : UserControl
         catch (Exception ex)
         {
             Log.Warn("セール情報の画像を表示できませんでした", ex);
-            SaleImageBox.Visibility = Visibility.Collapsed;
+            SaleImageInfo.Text = "NO IMAGE";
         }
     }
 
@@ -343,8 +343,8 @@ public partial class SaleTabView : UserControl
         var lines = new List<(string, string)>
         {
             ("セールの頻度", s.TotalCount == 0 ? "記録なし"
-                : s.YearlyAverage is double avg ? $"全{s.TotalCount}回・年平均{avg:0.0}回（判定は年{s.Times}回）"
-                : $"全{s.TotalCount}回・今年{s.Times}回（去年までの記録なし）"),
+                : s.YearlyAverage is double avg ? $"全{s.TotalCount}回・直近2年で{s.RecentCount}回・平均年{avg:0.0}回"
+                : $"全{s.TotalCount}回・直近2年で{s.RecentCount}回・今年{s.Times}回（去年までの記録なし）"),
             ("最も開催の多い時期", s.TopMonths.Count == 0 ? "－" : string.Join("、", s.TopMonths.Select(m => $"{m.Month}月")) + $"（{s.TopMonths[0].Count}回）"),
             ("最も多い割引率", s.TopDiscount is { } d ? $"{d.Discount}%OFF（{d.Count}回）" : "－"),
             ("最も多い金額", s.TopPrice is { } p ? $"{p.Price:N0}円（{p.Count}回）" : "－"),

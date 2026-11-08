@@ -25,12 +25,12 @@ public record YearCount(int Year, int Fanza, int DLsite, bool IsThisYear)
     public int Total => Fanza + DLsite;
 }
 
-/// <summary>まとめ欄の値（予定は入れない。開催中は入れる）</summary>
+/// <summary>まとめ欄の値（予定は入れない。開催中は入れる）。RecentCount は直近2年（開始が今の2年前より後）の回数</summary>
 public record SaleSummary(
     int TotalCount, double? YearlyAverage, int Times,
     IReadOnlyList<(int Month, int Count)> TopMonths,
     (int Discount, int Count)? TopDiscount, (int Price, int Count)? TopPrice,
-    int? MinPrice, int? MaxPrice);
+    int? MinPrice, int? MaxPrice, int RecentCount = 0);
 
 /// <summary>急ぐ必要性のランク</summary>
 public enum SaleRank { S, A, B, C }
@@ -167,7 +167,8 @@ public static class SaleStats
             .Select(g => ((int, int)?)(g.Key, g.Count())).FirstOrDefault();
 
         var (min, max) = PriceRange(rows, null);
-        return new SaleSummary(held.Count, avg, times, topMonths, topDiscount, topPrice, min, max);
+        var recent = held.Count(r => r.Record.Start > now.AddYears(-2));
+        return new SaleSummary(held.Count, avg, times, topMonths, topDiscount, topPrice, min, max, recent);
     }
 
     /// <summary>

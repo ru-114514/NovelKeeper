@@ -160,6 +160,21 @@ public class SaleStatsTests
     }
 
     [Fact]
+    public void Summarize_CountsSalesInLastTwoYears()
+    {
+        // 直近2年：開始が今（2026-11-08）の2年前より後。昔はセールが多くても、最近の様子がわかるように
+        var s = SaleStats.Summarize(Rows(
+            R(SaleStore.Fanza, "2019-03-01", "2019-03-10", ""),
+            R(SaleStore.Fanza, "2020-03-01", "2020-03-10", ""),
+            R(SaleStore.Fanza, "2024-11-08", "2024-11-10", ""),   // ちょうど2年前：入れない
+            R(SaleStore.DLsite, "2024-11-09", "2024-11-20", ""),  // 入れる
+            R(SaleStore.Fanza, "2026-11-01", "2026-11-30", ""),   // 開催中：入れる
+            R(SaleStore.Fanza, "2026-12-01", "2026-12-31", "")), Now); // 予定：入れない
+        Assert.Equal(5, s.TotalCount);
+        Assert.Equal(2, s.RecentCount);
+    }
+
+    [Fact]
     public void Summarize_NoReadablePrices_LeavesPriceFieldsNull()
     {
         var s = SaleStats.Summarize(Rows(

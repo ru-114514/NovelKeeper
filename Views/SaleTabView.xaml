@@ -28,11 +28,12 @@
 
                 <!-- 画像（左）と判定 -->
                 <DockPanel Margin="0,8,0,0">
-                <Border x:Name="SaleImageBox" DockPanel.Dock="Left" Width="160" Margin="0,0,10,0" CornerRadius="4" BorderThickness="1"
-                        BorderBrush="#40808080" ClipToBounds="True" VerticalAlignment="Top" Visibility="Collapsed">
-                    <Grid MinHeight="100">
-                        <Image x:Name="SaleImage" Stretch="Uniform" MaxHeight="220" />
-                        <TextBlock x:Name="SaleImageInfo" Opacity="0.6" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                <!-- 画像の枠は大きさを固定（縦長の画像は左右を黒で埋める。画像がなくても「NO IMAGE」で同じ場所を取り、判定の枠の位置を変えない） -->
+                <Border x:Name="SaleImageBox" DockPanel.Dock="Left" Width="160" Height="100" Margin="0,0,10,0" CornerRadius="4" BorderThickness="1"
+                        BorderBrush="#40808080" Background="Black" ClipToBounds="True" VerticalAlignment="Top">
+                    <Grid>
+                        <Image x:Name="SaleImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SaleImageInfo" Foreground="#B0B0B0" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6" />
                     </Grid>
                 </Border>
