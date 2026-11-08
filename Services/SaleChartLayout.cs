@@ -1,0 +1,100 @@
+namespace NovelKeeper.Services;
+
+/// <summary>月の見出しの出し方（毎月／1・4・7・10 月だけ／出さない）</summary>
+public enum MonthLabelMode { EveryMonth, Quarterly, None }
+
+/// <summary>グラフの棒（または金額が読めないセールの枠）1つ分の、横の位置と幅。Label は「最安」「最高」の文字（なければ null）</summary>
+public record ChartBar(SaleRow Row, double X, double Width, bool Strong, string? Label);
+
+/// <summary>割引率の折れ線の点1つ分</summary>
+public record ChartPoint(double X, int Discount);
+
+/// <summary>
+/// セール情報のグラフの位置の計算：横の軸は本当の日付の目盛りで、棒は開催した期間の幅で立てる。
+/// 画面には触れない（描くのは SaleTabView.Chart.cs）
+/// </summary>
+public static class SaleChartLayout
+{
+    private const double DaysPerMonth = 30.44;
+    private const double MinBarWidth = 3;
+
+    /// <summary>終了日（空なら開始日）</summary>
+    public static DateTime EndOf(SaleRow r) => r.Record.End ?? r.Record.Start;
+
+    /// <summary>
+    /// 軸の範囲：予定を除く行（2ストア合わせて）の、いちばん古い開始日の年の 1 月 1 日から、
+    /// 今日といちばん遅い終了日の遅いほうまで。行がなければ null
+    /// </summary>
+    public static (DateTime Start, DateTime End)? Range(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        var held = rows.Where(r => r.Phase != SalePhase.Upcoming).ToList();
+        if (held.Count == 0) return null;
+        var start = new DateTime(held.Min(r => r.Record.Start).Year, 1, 1);
+        var end = held.Max(EndOf);
+        return (start, end > now ? end : now);
+    }
+
+    /// <summary>日付 → 横の位置</summary>
+    public static double ToX(DateTime d, DateTime start, DateTime end, double left, double width)
+    {
+        var span = (end - start).TotalDays;
+        return span <= 0 ? left : left + width * (d - start).TotalDays / span;
+    }
+
+    /// <summary>1か月あたりの幅（ピクセル）</summary>
+    public static double PixelsPerMonth(DateTime start, DateTime end, double width)
+    {
+        var months = (end - start).TotalDays / DaysPerMonth;
+        return months <= 0 ? width : width / months;
+    }
+
+    /// <summary>1か月あたりの幅から、月の見出しの出し方を決める（28px 以上で毎月、10px 以上で 1・4・7・10 月）</summary>
+    public static MonthLabelMode MonthLabels(double pixelsPerMonth) =>
+        pixelsPerMonth >= 28 ? MonthLabelMode.EveryMonth : pixelsPerMonth >= 10 ? MonthLabelMode.Quarterly : MonthLabelMode.None;
+
+    private static IEnumerable<SaleRow> Held(IReadOnlyList<SaleRow> rows, SaleStore store) =>
+        rows.Where(r => r.Phase != SalePhase.Upcoming && r.Record.Store == store);
+
+    private static (double X, double Width) Span(SaleRow r, DateTime start, DateTime end, double left, double width)
+    {
+        var a = ToX(r.Record.Start, start, end, left, width);
+        var b = ToX(EndOf(r), start, end, left, width);
+        return (a, Math.Max(MinBarWidth, b - a));
+    }
+
+    /// <summary>
+    /// そのストアの、金額の読めたセールの棒。高い棒を先に描けるよう、金額の高い順に並べる。
+    /// 最安値・最高値の棒は Strong。「最安」「最高」の文字は、同じ年（開始日の年）・同じ印で1つだけ（最安＝最高なら「最安」）
+    /// </summary>
+    public static List<ChartBar> Bars(IReadOnlyList<SaleRow> rows, SaleStore store, DateTime start, DateTime end, double left, double width)
+    {
+        var (min, max) = SaleStats.PriceRange(rows, store);
+        var labeled = new HashSet<(int Year, string Label)>();
+        var bars = new List<ChartBar>();
+        foreach (var r in Held(rows, store).Where(r => r.Price != null).OrderBy(r => r.Record.Start))
+        {
+            var price = r.Price!.Value;
+            var mark = price == min ? "最安" : price == max ? "最高" : null;
+            var label = mark != null && labeled.Add((r.Record.Start.Year, mark)) ? mark : null;
+            var (x, w) = Span(r, start, end, left, width);
+            bars.Add(new ChartBar(r, x, w, mark != null, label));
+        }
+        return bars.OrderByDescending(b => b.Row.Price!.Value).ThenBy(b => b.Row.Record.Start).ToList();
+    }
+
+    /// <summary>そのストアの、金額の読めないセール（まとめ買いなど）。場所だけを枠で示す</summary>
+    public static List<ChartBar> Unpriced(IReadOnlyList<SaleRow> rows, SaleStore store, DateTime start, DateTime end, double left, double width) =>
+        Held(rows, store).Where(r => r.Price == null).OrderBy(r => r.Record.Start)
+            .Select(r =>
+            {
+                var (x, w) = Span(r, start, end, left, width);
+                return new ChartBar(r, x, w, false, null);
+            }).ToList();
+
+    /// <summary>割引率の折れ線の点：割引率の読めたセールの、開始と終了のまん中の日付。時間の順</summary>
+    public static List<ChartPoint> Points(IReadOnlyList<SaleRow> rows, SaleStore store, DateTime start, DateTime end, double left, double width) =>
+        Held(rows, store).Where(r => r.Discount != null)
+            .Select(r => (Mid: r.Record.Start + (EndOf(r) - r.Record.Start) / 2, r.Discount!.Value))
+            .OrderBy(p => p.Mid)
+            .Select(p => new ChartPoint(ToX(p.Mid, start, end, left, width), p.Value)).ToList();
+}
