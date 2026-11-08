@@ -359,6 +359,14 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldConfigWithoutAppZoom_IsHundredPercent()
+    {
+        // アプリの表示倍率を足す前の版の設定。範囲外の値は 60〜200% に収める
+        Assert.Equal(1.0, System.Text.Json.JsonSerializer.Deserialize<EgsConfig>("{}")!.AppZoom);
+        Assert.Equal(2.0, TabZoomRules.Normalize(System.Text.Json.JsonSerializer.Deserialize<EgsConfig>("""{ "AppZoom": 9 }""")!.AppZoom));
+    }
+
+    [Fact]
     public void OldConfigWithoutTabZoom_IsAllHundredPercent()
     {
         // タブごとの表示倍率を足す前の版の設定、または壊れて null になった設定

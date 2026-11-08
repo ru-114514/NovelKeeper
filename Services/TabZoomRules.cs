@@ -2,11 +2,16 @@ namespace NovelKeeper.Services;
 
 /// <summary>
 /// タブごとの表示倍率（Ctrl＋ホイール）の規則：60〜200%、10% きざみ。
-/// 倍率は設定（EgsConfig.TabZoom）にタブの名前ごとに持つ。100% のタブは書かない
+/// 倍率は設定（EgsConfig.TabZoom）にタブの名前ごとに持つ。100% のタブは書かない。
+/// アプリ全体の倍率（EgsConfig.AppZoom）も同じ範囲。画面ではタブの倍率に、さらにアプリの倍率が掛かる
 /// </summary>
 public static class TabZoomRules
 {
     public const double Min = 0.6, Max = 2.0;
+
+    /// <summary>詳細設定の「アプリの表示倍率」の選択肢（60〜200%、10% きざみ）</summary>
+    public static IReadOnlyList<double> Choices { get; } =
+        Enumerable.Range(6, 15).Select(i => i / 10.0).ToList();
 
     /// <summary>範囲に収めて、小数1桁に丸める（数でない値は 100%）</summary>
     public static double Normalize(double zoom) =>

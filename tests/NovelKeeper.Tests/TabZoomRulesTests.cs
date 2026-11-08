@@ -29,6 +29,17 @@ public class TabZoomRulesTests
     }
 
     [Fact]
+    public void Choices_From60To200_By10()
+    {
+        // 詳細設定の「アプリの表示倍率」の選択肢
+        var c = TabZoomRules.Choices;
+        Assert.Equal(15, c.Count);
+        Assert.Equal(0.6, c[0], 6);
+        Assert.Equal(2.0, c[^1], 6);
+        Assert.Contains(1.0, c);
+    }
+
+    [Fact]
     public void Get_DefaultsToOne_AndNormalizesStoredValues()
     {
         Assert.Equal(1.0, TabZoomRules.Get(null, "SaleTab"));

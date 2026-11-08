@@ -78,12 +78,16 @@
                               ToolTip="オンだと、作品を選んだときに、DMM・駿河屋などのサイトから画像を取得して、このPCに保存します。オフにすると取得しません（自分で差し替えた画像は表示します）。画像の権利は各権利者にあります" />
                     <Button Content="保存した画像をすべて削除" Click="ClearImages_Click" Margin="12,0,0,0" />
                 </StackPanel>
-                <TextBlock Grid.Row="3" Text="一覧の表示倍率" VerticalAlignment="Center" />
-                <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
-                    <TextBlock x:Name="ZoomText" VerticalAlignment="Center" Width="50" />
-                    <Button Content="100% に戻す" Click="ResetZoom_Click" />
-                    <TextBlock Text="（一覧の上で Ctrl＋マウスホイールでも変えられます）" Opacity="0.7" VerticalAlignment="Center" Margin="6,0,0,0" />
-                </StackPanel>
+                <TextBlock Grid.Row="3" Text="アプリの表示倍率" VerticalAlignment="Center" />
+                <WrapPanel Grid.Row="3" Grid.Column="1" Margin="0,2">
+                    <ComboBox x:Name="AppZoomBox" Width="80" VerticalAlignment="Center" SelectionChanged="AppZoomBox_SelectionChanged"
+                              ToolTip="すべてのタブを、まとめて拡大縮小します" />
+                    <Button Content="100% に戻す" Click="ResetAppZoom_Click" Margin="6,0,0,0" />
+                    <Button Content="タブごとの倍率をすべて 100% に戻す" Click="ResetTabZooms_Click" Margin="6,0,0,0"
+                            ToolTip="各タブで Ctrl＋マウスホイールで変えた倍率（一覧の表も）を、すべて 100% に戻します。アプリの表示倍率はそのままです" />
+                    <TextBlock Text="（各タブの上で Ctrl＋マウスホイールを回すと、そのタブだけさらに拡大縮小できます。タブごとの倍率は次回も残ります）"
+                               Opacity="0.7" VerticalAlignment="Center" Margin="6,0,0,0" TextWrapping="Wrap" />
+                </WrapPanel>
             </Grid>
 
             <!-- 任意評価基準 -->

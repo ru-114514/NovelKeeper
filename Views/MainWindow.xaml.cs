@@ -86,6 +86,7 @@ public partial class MainWindow : Window
         ApplyDetailLayout();         // 詳細欄の位置・表示を復元
         SetListZoom(_cfg.ListZoom, showStatus: false); // 一覧の表示倍率を復元
         InitTabZoom(); // ほかのタブの表示倍率を復元し、Ctrl＋ホイールを受け取る
+        ApplyAppZoom(); // アプリ全体の表示倍率（詳細設定）
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         Loaded += (_, _) => { if (!App.StartInTray) ApplyDetailLayout(); }; // 別ウィンドウは画面が出てから表示
         ApplyCategoryColors();

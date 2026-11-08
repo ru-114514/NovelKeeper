@@ -4,7 +4,7 @@
         xmlns:views="clr-namespace:NovelKeeper.Views"
         Title="NovelKeeper ― ノベルゲーム ランチャー" Height="640" Width="1180"
         WindowStartupLocation="CenterScreen">
-    <DockPanel>
+    <DockPanel x:Name="AppRoot">
         <!-- 下部のステータス表示 -->
         <StatusBar DockPanel.Dock="Bottom">
             <TextBlock x:Name="StatusText" Text="準備完了" />

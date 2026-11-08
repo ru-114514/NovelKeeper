@@ -46,7 +46,8 @@ public partial class MainWindow : ISettingsHost
     void ISettingsHost.ThemeChanged() => ApplyCategoryColors();
     void ISettingsHost.ApplyDetailLayout() => ApplyDetailLayout();
     void ISettingsHost.CleanupBeforePurchase() => CleanupBeforePurchase_Click(this, new RoutedEventArgs());
-    void ISettingsHost.ResetZoom() => SetListZoom(1.0);
+    void ISettingsHost.SetAppZoom(double zoom) => SetAppZoom(zoom);
+    void ISettingsHost.ResetAllTabZooms() => ResetAllTabZooms();
     void ISettingsHost.RefreshImage() => ShowImage(Selected);
     void ISettingsHost.ClearImages() => ClearImages();
     void ISettingsHost.OpenScoreCriteria() => ScoreCriteria_Click(this, new RoutedEventArgs());

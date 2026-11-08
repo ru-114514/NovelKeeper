@@ -8,7 +8,8 @@ namespace NovelKeeper.Views;
 
 /// <summary>
 /// メイン画面：タブごとの表示倍率（Ctrl＋マウスホイールで拡大縮小、Ctrl＋0 で 100%）。
-/// タブの中身全体を拡大縮小する。一覧タブ（表だけを拡大縮小）と、投稿設定タブのプレビューの上は、それぞれの今の処理に任せる
+/// タブの中身全体を拡大縮小する。一覧タブ（表だけを拡大縮小）と、投稿設定タブのプレビューの上は、それぞれの今の処理に任せる。
+/// 詳細設定の「アプリの表示倍率」は窓全体に掛かり、タブごとの倍率はその中でさらに掛かる
 /// </summary>
 public partial class MainWindow
 {
@@ -54,6 +55,37 @@ public partial class MainWindow
         if (Math.Abs(after - before) > 0.001) _cfg.Save();
         ApplyTabZoom(tab);
         StatusText.Text = $"{tab.Header}の表示倍率：{after * 100:0}%（Ctrl＋0 で 100% に戻す）";
+    }
+
+    /// <summary>アプリ全体の表示倍率を当てる（窓の中身ぜんぶ。タブごとの倍率は、この中でさらに掛かる）</summary>
+    private void ApplyAppZoom()
+    {
+        var zoom = TabZoomRules.Normalize(_cfg.AppZoom);
+        AppRoot.LayoutTransform = Math.Abs(zoom - 1.0) < 0.001 ? Transform.Identity : new ScaleTransform(zoom, zoom);
+    }
+
+    /// <summary>詳細設定から：アプリ全体の表示倍率を変えて保存する</summary>
+    private void SetAppZoom(double zoom)
+    {
+        var z = TabZoomRules.Normalize(zoom);
+        if (Math.Abs(z - _cfg.AppZoom) > 0.001)
+        {
+            _cfg.AppZoom = z;
+            _cfg.Save();
+        }
+        ApplyAppZoom();
+        StatusText.Text = $"アプリの表示倍率：{z * 100:0}%";
+    }
+
+    /// <summary>詳細設定から：タブごとの倍率（一覧の表も）をすべて 100% に戻す（アプリの倍率はそのまま）</summary>
+    private void ResetAllTabZooms()
+    {
+        _cfg.TabZoom = new Dictionary<string, double>();
+        foreach (var tab in MainTabs.Items.OfType<TabItem>().Where(IsZoomableTab)) ApplyTabZoom(tab);
+        _cfg.ListZoom = 1.0;
+        SetListZoom(1.0, showStatus: false);
+        _cfg.Save();
+        StatusText.Text = "タブごとの表示倍率を、すべて 100% に戻しました";
     }
 
     private void ApplyTabZoom(TabItem tab)

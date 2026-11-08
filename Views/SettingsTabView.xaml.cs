@@ -43,7 +43,8 @@ public partial class SettingsTabView : UserControl
             AutoStartCheck.IsChecked = _cfg.AutoStart;
             NotifyCheck.IsChecked = _cfg.NotifyOnStart;
             AlwaysAdminCheck.IsChecked = _cfg.AlwaysRunAsAdmin;
-            SetZoomText(_cfg.ListZoom);
+            AppZoomBox.ItemsSource = TabZoomRules.Choices.Select(z => $"{z * 100:0}%").ToList();
+            AppZoomBox.SelectedIndex = AppZoomIndex(_cfg.AppZoom);
             ShowImagesCheck.IsChecked = _cfg.ShowImages;
             ShowBeforePurchaseCheck.IsChecked = _cfg.ShowBeforePurchase;
             ThemeBox.SelectedIndex = _cfg.Theme switch { "Light" => 1, "System" => 2, _ => 0 }; // テーマは App で適用済み
@@ -173,10 +174,18 @@ public partial class SettingsTabView : UserControl
 
     private void CleanupBeforePurchase_Click(object sender, RoutedEventArgs e) => _host.CleanupBeforePurchase();
 
-    /// <summary>一覧の表示倍率の表示（Ctrl＋マウスホイールなどで変えたときにも、メイン画面から呼ぶ）</summary>
-    internal void SetZoomText(double zoom) => ZoomText.Text = $"{zoom * 100:0}%";
+    /// <summary>アプリの表示倍率の選択肢のうち、zoom にあたる位置</summary>
+    private static int AppZoomIndex(double zoom) => (int)Math.Round(TabZoomRules.Normalize(zoom) * 10) - 6;
 
-    private void ResetZoom_Click(object sender, RoutedEventArgs e) => _host.ResetZoom();
+    private void AppZoomBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || AppZoomBox.SelectedIndex < 0) return;
+        _host.SetAppZoom(TabZoomRules.Choices[AppZoomBox.SelectedIndex]);
+    }
+
+    private void ResetAppZoom_Click(object sender, RoutedEventArgs e) => AppZoomBox.SelectedIndex = AppZoomIndex(1.0);
+
+    private void ResetTabZooms_Click(object sender, RoutedEventArgs e) => _host.ResetAllTabZooms();
 
     private void ShowImages_Changed(object sender, RoutedEventArgs e)
     {

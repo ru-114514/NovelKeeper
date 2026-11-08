@@ -85,8 +85,11 @@ internal interface ISettingsHost : IMainHost
     /// <summary>「購入前の作品を整理…」の画面を開く</summary>
     void CleanupBeforePurchase();
 
-    /// <summary>一覧の表示倍率を 100% に戻す</summary>
-    void ResetZoom();
+    /// <summary>アプリ全体の表示倍率を変える（保存もする）</summary>
+    void SetAppZoom(double zoom);
+
+    /// <summary>タブごとの表示倍率（一覧の表も）を、すべて 100% に戻す</summary>
+    void ResetAllTabZooms();
 
     /// <summary>詳細欄の作品の画像を出し直す（画像の表示のオン・オフを変えたとき）</summary>
     void RefreshImage();

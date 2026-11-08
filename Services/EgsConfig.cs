@@ -300,6 +300,9 @@ public class EgsConfig
     /// <summary>購入前（購入予定など）の作品も一覧に表示するか</summary>
     public bool ShowBeforePurchase { get; set; } = false;
 
+    /// <summary>アプリ全体の表示倍率（1.0 = 100%。詳細設定で変更）。タブごとの倍率（ListZoom・TabZoom）は、これにさらに掛かる。読むときは TabZoomRules.Normalize を通す</summary>
+    public double AppZoom { get; set; } = 1.0;
+
     /// <summary>一覧の表示倍率（1.0 = 100%）。Ctrl＋マウスホイールで変更</summary>
     public double ListZoom { get; set; } = 1.0;
 
