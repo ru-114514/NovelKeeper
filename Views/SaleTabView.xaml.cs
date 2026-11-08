@@ -131,6 +131,7 @@ public partial class SaleTabView : UserControl
         PhaseBadge.Visibility = Visibility.Collapsed;
         RankText.Text = "";
         ReasonText.Text = "";
+        BundleText.Visibility = Visibility.Collapsed;
         UpcomingText.Visibility = Visibility.Collapsed;
         ErrorText.Text = "セールの記録を取得できませんでした：" + message;
         ErrorText.Visibility = Visibility.Visible;
@@ -155,6 +156,20 @@ public partial class SaleTabView : UserControl
         PhaseBadge.Background = j.OnSale ? SaleBarStrongBrush : SaleLineBrush;
         RankText.Text = $"{j.Rank}「{SaleStats.RankLabel(j.Rank)}」";
         ReasonText.Text = j.Reason;
+
+        // 補足：直近1年でまとめ買いの対象になっていれば知らせる（ランクは変えない）
+        var bundles = SaleStats.BundlesInLastYear(rows, now);
+        BundleText.Inlines.Clear();
+        BundleText.Visibility = bundles.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (bundles.Count > 0)
+        {
+            BundleText.Inlines.Add(new Run("補足：まとめ買い対象作品あり") { FontWeight = FontWeights.Bold });
+            BundleText.Inlines.Add(new Run($"（直近1年で{bundles.Count}回。最近は "));
+            var last = bundles[^1];
+            BundleText.Inlines.Add(StoreRun(last.Record.Store));
+            BundleText.Inlines.Add(new Run($" {last.Record.Name}（{last.Record.Start:yyyy/MM/dd}〜）"
+                + (last.Record.Content.Trim() == "" ? "" : $"：{last.Record.Content.Trim()}") + "）"));
+        }
 
         // 予定（まだ始まっていないセール）
         var upcoming = rows.Where(r => r.Phase == SalePhase.Upcoming).ToList();

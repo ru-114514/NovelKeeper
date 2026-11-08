@@ -181,6 +181,27 @@ public class SaleStatsTests
     }
 
     [Fact]
+    public void BundlesInLastYear_FindsBundleRecordsAndNamesWithinOneYear()
+    {
+        var rows = Rows(
+            R(SaleStore.Fanza, "2025-11-07", "2025-11-20", "10本で10,000円"),             // 1年より前：入れない
+            R(SaleStore.Fanza, "2025-11-09", "2025-11-20", "10本で10,000円"),             // 記録がまとめ買い
+            new SaleRecord(SaleStore.DLsite, "ブランド別まとめ買いセール", D("2026-04-01"), D("2026-05-01"), ""), // セール名がまとめ買い
+            R(SaleStore.Fanza, "2026-06-01", "2026-06-10", "2,090円 50%OFF"),             // ふつうのセール：入れない
+            R(SaleStore.DLsite, "2026-11-01", "2026-11-30", "3点で5,000円"),               // 開催中も入れる
+            R(SaleStore.Fanza, "2026-12-01", "2026-12-10", "10本で10,000円"));            // 予定：入れない
+
+        var found = SaleStats.BundlesInLastYear(rows, Now);
+        Assert.Equal(new[] { D("2025-11-09"), D("2026-04-01"), D("2026-11-01") }, found.Select(r => r.Record.Start));
+    }
+
+    [Fact]
+    public void BundlesInLastYear_None_IsEmpty()
+    {
+        Assert.Empty(SaleStats.BundlesInLastYear(Rows(R(SaleStore.Fanza, "2026-06-01", "2026-06-10", "2,090円 50%OFF")), Now));
+    }
+
+    [Fact]
     public void PriceRange_PerStore()
     {
         var rows = Rows(

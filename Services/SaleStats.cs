@@ -150,6 +150,15 @@ public static class SaleStats
         return new SaleSummary(held.Count, avg, times, topMonths, topDiscount, topPrice, min, max);
     }
 
+    /// <summary>
+    /// 直近1年（開始が今の1年前より後）に、まとめ買いの対象になったセール。予定は入れない。
+    /// 記録が「10本で10,000円」のような書き方か、セール名に「まとめ買い」が入っているもの
+    /// </summary>
+    public static List<SaleRow> BundlesInLastYear(IReadOnlyList<SaleRow> rows, DateTime now) =>
+        Held(rows).Where(r => r.Record.Start > now.AddYears(-1)
+            && (BundleRx.IsMatch((r.Record.Content ?? "").Normalize(NormalizationForm.FormKC))
+                || r.Record.Name.Normalize(NormalizationForm.FormKC).Contains("まとめ買い"))).ToList();
+
     /// <summary>読めた金額の最安・最高（予定を除き、開催中は入れる）。store が null なら2ストア合わせて</summary>
     public static (int? Min, int? Max) PriceRange(IReadOnlyList<SaleRow> rows, SaleStore? store)
     {
