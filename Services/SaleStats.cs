@@ -63,8 +63,9 @@ public static class SaleStats
 
     // まとめ買い（「10本で10,000円」など）は1本の値段ではないので読まない
     private static readonly Regex BundleRx = new(@"\d+\s*(本|点|作品)\s*で");
-    // 販売を終える前のセールの名前（「最終日」「最終週」のような、ふつうのセールの言い回しは入れない）
+    // ポイント還元だけのキャンペーン（値引きではない）
     private static readonly Regex PointRx = new(@"(ポイント|pt)\s*(還元|バック|付与)", RegexOptions.IgnoreCase);
+    // 販売を終える前のセールの名前（「最終日」「最終週」のような、ふつうのセールの言い回しは入れない）
     private static readonly Regex FinalSaleRx = new(@"ファイナルセール|最終セール|最終まとめ|販売終了|配信終了");
     private static readonly Regex PriceRx = new(@"([\d,]+)\s*円");
     // 直後に「ポイント」「pt」「還元」が付く % は値引きではないので除く
@@ -170,10 +171,13 @@ public static class SaleStats
     {
         var past = rows.Where(r => r.Phase == SalePhase.Past).ToList();
         if (past.Count == 0) return 0;
-        var recent = past.Count(r => r.Record.Start > now.AddYears(-2));
+        var recent = past.Count(r => IsRecent(r, now));
         var years = Math.Clamp((now - past.Min(r => r.Record.Start)).TotalDays / 365.25, 1, 2);
         return (int)Math.Round(recent / years, MidpointRounding.AwayFromZero);
     }
+
+    /// <summary>直近2年のセールか（ランクの「年○回」と、まとめ欄の「直近2年で○回」で同じ線を使う）</summary>
+    private static bool IsRecent(SaleRow r, DateTime now) => r.Record.Start > now.AddYears(-2);
 
     /// <summary>まとめ欄（頻度・最も多い月・最も多い割引率と金額・最安値・最高値）</summary>
     public static SaleSummary Summarize(IReadOnlyList<SaleRow> rows, DateTime now)
@@ -194,7 +198,7 @@ public static class SaleStats
             .Select(g => ((int, int)?)(g.Key, g.Count())).FirstOrDefault();
 
         var (min, max) = PriceRange(rows, null);
-        var recent = held.Count(r => r.Record.Start > now.AddYears(-2));
+        var recent = held.Count(r => IsRecent(r, now));
         return new SaleSummary(held.Count, avg, times, topMonths, topDiscount, topPrice, min, max, recent);
     }
 
@@ -220,6 +224,10 @@ public static class SaleStats
         var prices = Held(rows).Where(r => store == null || r.Record.Store == store).Select(r => r.Price).OfType<int>().ToList();
         return prices.Count == 0 ? (null, null) : (prices.Min(), prices.Max());
     }
+
+    /// <summary>その行の金額が、そのストアの最安値と同じか（一覧の「最安値」の札。予定には出さない）</summary>
+    public static bool IsLowest(SaleRow r, IReadOnlyList<SaleRow> rows) =>
+        r.Price is int p && r.Phase != SalePhase.Upcoming && PriceRange(rows, r.Record.Store).Min == p;
 
     /// <summary>FANZA の取り扱い：商品の番号が空なら登録なし。種類が「mono」（通販）ならパッケージ版だけ、ほかはダウンロード版</summary>
     public static StoreListing FanzaListing(string? dmm, string? genre) =>

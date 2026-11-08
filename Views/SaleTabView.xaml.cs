@@ -371,11 +371,6 @@ public partial class SaleTabView : UserControl
     /// <summary>セールの一覧（rows はすべて。金額がそのストアの最安値と同じ行は、グラフと同じ緑の札で「最安値」と出す）</summary>
     private void RenderSales(List<SaleRow> rows, List<SaleRow> counted)
     {
-        var lowest = new Dictionary<SaleStore, int?>
-        {
-            [SaleStore.Fanza] = SaleStats.PriceRange(counted, SaleStore.Fanza).Min,
-            [SaleStore.DLsite] = SaleStats.PriceRange(counted, SaleStore.DLsite).Min,
-        };
         // 札（最安値・まとめ買い）は金額と分けて、金額の左の列にそろえて出す
         var header = new[] { Cell("時期", bold: true), Cell("セール名", bold: true), Cell("記録", bold: true), Cell("", bold: true), Cell("金額", bold: true), Cell("割引率", bold: true) };
         var body = rows.Count == 0
@@ -390,7 +385,7 @@ public partial class SaleTabView : UserControl
                 name.Inlines.Add(StoreRun(r.Record.Store));
                 name.Inlines.Add(new Run(" " + r.Record.Name));
                 var badges = new List<(string, Brush)>();
-                if (r.Price is int p && !r.PointOnly && r.Phase != SalePhase.Upcoming && lowest[r.Record.Store] == p) badges.Add(("最安値", SaleBarStrongBrush));
+                if (SaleStats.IsLowest(r, counted)) badges.Add(("最安値", SaleBarStrongBrush));
                 if (SaleStats.IsBundle(r)) badges.Add(("まとめ買い", SaleBundleBrush));
                 return new[]
                 {

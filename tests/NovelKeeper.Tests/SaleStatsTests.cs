@@ -281,6 +281,20 @@ public class SaleStatsTests
         Assert.Equal((1500, 2090), SaleStats.PriceRange(rows, null));
     }
 
+    [Fact]
+    public void IsLowest_PerStore_ExcludesUpcoming()
+    {
+        var rows = Rows(
+            R(SaleStore.Fanza, "2024-12-01", "2024-12-10", "1,500円"),
+            R(SaleStore.Fanza, "2025-12-01", "2025-12-10", "2,090円"),
+            R(SaleStore.DLsite, "2025-07-01", "2025-07-10", "2,090円"),  // DLsite の中では最安
+            R(SaleStore.Fanza, "2026-12-01", "2026-12-10", "1,500円"),  // 予定は札を出さない
+            R(SaleStore.Fanza, "2025-01-01", "2025-01-10", "ポイント50%還元"));
+
+        var lowest = rows.Where(r => SaleStats.IsLowest(r, rows)).Select(r => (r.Record.Store, r.Record.Start.Year)).ToList();
+        Assert.Equal(new[] { (SaleStore.Fanza, 2024), (SaleStore.DLsite, 2025) }, lowest);
+    }
+
     // ================================================================
     // ランク
     // ================================================================

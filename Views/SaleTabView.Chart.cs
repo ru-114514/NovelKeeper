@@ -56,12 +56,15 @@ internal sealed class SaleChart : DockPanel
     /// <summary>このストアに、グラフに描くセール（予定を除く）があるか</summary>
     public bool HasData { get; private set; }
 
+    private bool _hasBundle;
+
     /// <summary>表示するセールを替えて描き直す</summary>
     public void Update(IReadOnlyList<SaleRow> rows, DateTime now)
     {
         _rows = rows;
         _now = now;
-        HasData = rows.Any(r => r.Record.Store == _store && r.Phase != SalePhase.Upcoming);
+        HasData = SaleStats.HadSales(rows, _store);
+        _hasBundle = SaleStats.HasBundle(rows, _store); // 描き直し（大きさが変わるたび）では読み直さない
         _canvas.Visibility = HasData ? Visibility.Visible : Visibility.Collapsed;
         _empty.Visibility = HasData ? Visibility.Collapsed : Visibility.Visible;
         Draw();
@@ -111,7 +114,7 @@ internal sealed class SaleChart : DockPanel
         var top = SaleChartLayout.AxisTop(max ?? 0);
         double PriceY(int price) => baseY - ph * price / top;
         double? minBadgeY = min is int m0 ? PriceY(m0) : null;
-        double? bundleBadgeY = SaleStats.HasBundle(_rows, _store) ? SaleChartLayout.BundleBadgeCenter(minBadgeY, 10, h - 2) : null;
+        double? bundleBadgeY = _hasBundle ? SaleChartLayout.BundleBadgeCenter(minBadgeY, 10, h - 2) : null;
         foreach (var tick in SaleChartLayout.PriceTicks(top))
         {
             var y = PriceY(tick);

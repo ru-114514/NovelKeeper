@@ -7,9 +7,8 @@ namespace NovelKeeper.Services;
 /// </summary>
 public static class PanelOrder
 {
-    /// <summary>番号の小さい順に並べる（同じなら keys の順）</summary>
-    public static List<string> Ordered(IEnumerable<string> keys, Func<string, int> order) =>
-        keys.Select((k, i) => (k, i)).OrderBy(p => order(p.k)).ThenBy(p => p.i).Select(p => p.k).ToList();
+    /// <summary>番号の小さい順に並べる（同じなら keys の順。OrderBy は同じ番号の順を変えない）</summary>
+    public static List<string> Ordered(IEnumerable<string> keys, Func<string, int> order) => keys.OrderBy(order).ToList();
 
     /// <summary>key を、before の前に入れた並びを返す（before が null なら最後。key が一覧になければ足す）</summary>
     public static List<string> MoveBefore(IReadOnlyList<string> ordered, string key, string? before)

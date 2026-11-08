@@ -510,15 +510,8 @@ public partial class SummaryTabView
         _ => SummaryDropMainList,
     };
 
-    private static readonly System.Windows.Media.Brush DropChipBrush = Frozen(System.Windows.Media.Color.FromArgb(0x50, 0x80, 0x80, 0x80));
-    private static readonly System.Windows.Media.Brush DropMarkBrush = Frozen(System.Windows.Media.Color.FromRgb(0x4A, 0x90, 0xE2));
-
-    private static System.Windows.Media.Brush Frozen(System.Windows.Media.Color c)
-    {
-        var b = new System.Windows.Media.SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
+    private static readonly System.Windows.Media.Brush DropChipBrush = Freeze(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x50, 0x80, 0x80, 0x80)));
+    private static readonly System.Windows.Media.Brush DropMarkBrush = Freeze(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4A, 0x90, 0xE2)));
 
     /// <summary>置き場所ごとに、表示している欄（ドラッグしている欄を除く）の名前を、今の順番で並べる</summary>
     private void BuildDropLists(string dragged)

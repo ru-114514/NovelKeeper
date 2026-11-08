@@ -410,6 +410,4 @@ public partial class MainWindow : Window
         _cfg.Save();
         MainTabs.SelectedItem = LoginTab;
     }
-
-    private static void OpenUrl(string url) => ViewHelpers.OpenUrl(url);
 }
