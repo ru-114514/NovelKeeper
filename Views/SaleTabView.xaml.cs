@@ -376,7 +376,8 @@ public partial class SaleTabView : UserControl
             [SaleStore.Fanza] = SaleStats.PriceRange(counted, SaleStore.Fanza).Min,
             [SaleStore.DLsite] = SaleStats.PriceRange(counted, SaleStore.DLsite).Min,
         };
-        var header = new[] { Cell("時期", bold: true), Cell("セール名", bold: true), Cell("記録", bold: true), Cell("金額", bold: true), Cell("割引率", bold: true) };
+        // 札（最安値・まとめ買い）は金額と分けて、金額の左の列にそろえて出す
+        var header = new[] { Cell("時期", bold: true), Cell("セール名", bold: true), Cell("記録", bold: true), Cell("", bold: true), Cell("金額", bold: true), Cell("割引率", bold: true) };
         var body = rows.Count == 0
             ? new List<TextBlock[]> { new[] { Cell("記録なし", opacity: 0.7) } }
             : rows.Select(r =>
@@ -388,33 +389,29 @@ public partial class SaleTabView : UserControl
                 var name = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 380 };
                 name.Inlines.Add(StoreRun(r.Record.Store));
                 name.Inlines.Add(new Run(" " + r.Record.Name));
+                var badges = new List<(string, Brush)>();
+                if (r.Price is int p && !r.PointOnly && r.Phase != SalePhase.Upcoming && lowest[r.Record.Store] == p) badges.Add(("最安値", SaleBarStrongBrush));
+                if (SaleStats.IsBundle(r)) badges.Add(("まとめ買い", SaleBundleBrush));
                 return new[]
                 {
-                    period, name, Cell(r.Record.Content, maxWidth: 260),
-                    r.Price is int p && !r.PointOnly && r.Phase != SalePhase.Upcoming && lowest[r.Record.Store] == p
-                        ? PriceWithBadge("最安値", SaleBarStrongBrush, p)
-                        : SaleStats.IsBundle(r) ? PriceWithBadge("まとめ買い", SaleBundleBrush, r.Price)
-                        : Cell(r.Price is int q ? $"{q:N0}円" : "", right: true),
+                    period, name, Cell(r.Record.Content, maxWidth: 260), Badges(badges),
+                    Cell(r.Price is int q ? $"{q:N0}円" : "", right: true),
                     Cell(r.Discount is int d ? $"{d}%" : "", right: true),
                 };
             }).ToList();
         FillTable(SaleGrid, header, body);
     }
 
-    /// <summary>
-    /// 金額の欄の札つきの表示：丸角の札（「最安値」は緑、「まとめ買い」は橙。グラフの札と同じ色。札に金額は入れない）と、
-    /// その右に金額（読めなければ札だけ）
-    /// </summary>
-    private static TextBlock PriceWithBadge(string label, Brush brush, int? price)
+    /// <summary>札の列：丸角の札（「最安値」は緑、「まとめ買い」は橙。グラフの札と同じ色）を左寄せで並べる。なければ空</summary>
+    private static TextBlock Badges(IReadOnlyList<(string Label, Brush Brush)> badges)
     {
-        var t = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right };
-        t.Inlines.Add(new InlineUIContainer(new Border
-        {
-            CornerRadius = new CornerRadius(9), Background = brush, Padding = new Thickness(7, 0, 7, 1),
-            Margin = new Thickness(0, 0, price == null ? 0 : 6, 0),
-            Child = new TextBlock { Text = label, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
-        }) { BaselineAlignment = BaselineAlignment.Center });
-        if (price is int p) t.Inlines.Add(new Run($"{p:N0}円"));
+        var t = new TextBlock();
+        foreach (var (label, brush) in badges)
+            t.Inlines.Add(new InlineUIContainer(new Border
+            {
+                CornerRadius = new CornerRadius(9), Background = brush, Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(0, 0, 4, 0),
+                Child = new TextBlock { Text = label, FontWeight = FontWeights.Bold, Foreground = Brushes.White },
+            }) { BaselineAlignment = BaselineAlignment.Center });
         return t;
     }
 
