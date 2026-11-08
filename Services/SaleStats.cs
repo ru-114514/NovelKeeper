@@ -148,6 +148,21 @@ public static class SaleStats
         return (avg, (int)Math.Round(avg, MidpointRounding.AwayFromZero));
     }
 
+    /// <summary>
+    /// 判定に使う「年○回」：直近2年（開始が今の2年前より後）の、終わったセールの回数を、1年あたりにして四捨五入する
+    /// （今開催中のセールは、それ自体を判定するので数えない。予定も数えない）。
+    /// 最初のセールから2年たっていないときは、その期間で割る（1年未満は1年として数える。出たばかりの作品で少なく出すぎないように）。
+    /// 昔だけセールが多かった作品は、最近の回数で見る
+    /// </summary>
+    public static int RecentYearlyTimes(IReadOnlyList<SaleRow> rows, DateTime now)
+    {
+        var past = rows.Where(r => r.Phase == SalePhase.Past).ToList();
+        if (past.Count == 0) return 0;
+        var recent = past.Count(r => r.Record.Start > now.AddYears(-2));
+        var years = Math.Clamp((now - past.Min(r => r.Record.Start)).TotalDays / 365.25, 1, 2);
+        return (int)Math.Round(recent / years, MidpointRounding.AwayFromZero);
+    }
+
     /// <summary>まとめ欄（頻度・最も多い月・最も多い割引率と金額・最安値・最高値）</summary>
     public static SaleSummary Summarize(IReadOnlyList<SaleRow> rows, DateTime now)
     {
@@ -262,10 +277,10 @@ public static class SaleStats
     /// </summary>
     private static SaleJudgement JudgeRank(IReadOnlyList<SaleRow> rows, DateTime now)
     {
-        var n = YearlyTimes(CountByYear(rows, now)).Times;
+        var n = RecentYearlyTimes(rows, now);
         var current = rows.Where(r => r.Phase == SalePhase.Current).ToList();
         string Result(bool onSale, SaleRank rank, string why) =>
-            $"{(onSale ? "セール期間中" : "セール期間外")}・年{n}回{(why == "" ? "" : "・" + why)} → {rank} {RankLabel(rank)}";
+            $"{(onSale ? "セール期間中" : "セール期間外")}・直近2年で年{n}回{(why == "" ? "" : "・" + why)} → {rank} {RankLabel(rank)}";
 
         if (current.Count == 0)
         {

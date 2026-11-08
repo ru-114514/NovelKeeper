@@ -239,15 +239,15 @@ public class SaleStatsTests
     private static string Content(int? price, int? discount) =>
         string.Join(" ", new[] { price is int p ? $"{p:N0}円" : null, discount is int d ? $"{d}%OFF" : null }.Where(x => x != null));
 
-    /// <summary>2023〜2025年に毎年 n 回の過去のセール（1回は過去最安値・過去最大割引、残りは高め）と、必要なら開催中のセール1回</summary>
+    /// <summary>直近2年（2024-11-09 からの1年ずつ）に、1年あたり n 回の過去のセール（1回は過去最安値・過去最大割引、残りは高め）と、必要なら開催中のセール1回</summary>
     private static List<SaleRow> RankCase(int n, int pastMin, int pastMaxDiscount, bool onSale, int? curPrice = null, int? curDiscount = null)
     {
         var list = new List<SaleRecord>();
-        for (var y = 2023; y <= 2025; y++)
+        for (var y = 0; y < 2; y++)
             for (var i = 0; i < n; i++)
             {
-                var first = y == 2023 && i == 0;
-                var start = new DateTime(y, 1 + i, 1);
+                var first = y == 0 && i == 0;
+                var start = new DateTime(2024, 11, 9).AddYears(y).AddMonths(i);
                 list.Add(new SaleRecord(SaleStore.Fanza, "過去", start, start.AddDays(7),
                     first ? Content(pastMin, pastMaxDiscount) : "3,000円 10%OFF"));
             }
@@ -392,16 +392,17 @@ public class SaleStatsTests
     [Fact]
     public void Judge_UsesOnlyStoresWithDownload()
     {
-        // FANZA は取り扱いなし（セールは年4回あった）、DLsite は年1回 → DLsite だけで判定して S
+        // FANZA は取り扱いなし（直近2年でセールは8回）、DLsite は直近2年で1回 → DLsite だけで判定して S
         var list = new List<SaleRecord>();
-        foreach (var y in new[] { 2023, 2024, 2025 })
-        {
+        foreach (var y in new[] { 2024, 2025 })
             for (var k = 0; k < 4; k++)
-                list.Add(R(SaleStore.Fanza, $"{y}-0{k + 1}-01", $"{y}-0{k + 1}-10", "1,500円 70%OFF"));
-            list.Add(R(SaleStore.DLsite, $"{y}-06-01", $"{y}-06-10", "1,500円 70%OFF"));
-        }
+            {
+                var start = new DateTime(y, 12, 1).AddMonths(k);
+                list.Add(new SaleRecord(SaleStore.Fanza, "セール", start, start.AddDays(9), "1,500円 70%OFF"));
+            }
+        list.Add(R(SaleStore.DLsite, "2025-06-01", "2025-06-10", "1,500円 70%OFF"));
         var rows = SaleStats.Classify(list, Now);
-        Assert.Equal(SaleRank.C, SaleStats.Judge(rows, Now).Rank); // 両方あるとき：年5回で C
+        Assert.Equal(SaleRank.C, SaleStats.Judge(rows, Now).Rank); // 両方あるとき：9回÷2年＝年5回で C
         var j = SaleStats.Judge(rows, Now, new SaleListing(StoreListing.None, StoreListing.Download));
         Assert.Equal(SaleRank.S, j.Rank);
         Assert.Contains("年1回", j.Reason);
@@ -435,6 +436,32 @@ public class SaleStatsTests
         Assert.Null(SaleStats.FinalSale(Rows(
             R(SaleStore.Fanza, "2023-03-23", "2023-03-31", "", "ファイナルセール"),
             R(SaleStore.Fanza, "2025-03-01", "2025-03-10", "", "春セール"))));
+    }
+
+    [Theory]
+    [InlineData(new[] { "2025-01-01", "2025-06-01", "2026-01-01", "2026-06-01" }, 2)] // 直近2年で4回 → 年2回
+    [InlineData(new[] { "2024-12-01", "2026-01-01", "2026-06-01" }, 2)]               // 3回 → 年約1.5回 → 四捨五入で年2回
+    [InlineData(new[] { "2015-01-01", "2016-01-01", "2017-01-01", "2018-01-01" }, 0)] // 昔だけ多い：直近2年は0回
+    [InlineData(new[] { "2026-03-01", "2026-09-01" }, 2)]                             // 最初のセールから1年未満：1年として数える
+    [InlineData(new[] { "2025-05-08", "2025-11-08", "2026-05-08" }, 2)]               // 最初のセールから1.5年：3回÷1.5年
+    public void RecentYearlyTimes_CountsLastTwoYears(string[] starts, int expected)
+    {
+        var rows = Rows(starts.Select(d => R(SaleStore.Fanza, d, D(d).AddDays(7).ToString("yyyy-MM-dd"), "")).ToArray());
+        Assert.Equal(expected, SaleStats.RecentYearlyTimes(rows, Now));
+    }
+
+    [Fact]
+    public void Judge_OldSalesOnly_IsS()
+    {
+        // 昔は年に何回もセールがあっても、直近2年に1回もなければ年0回 → S
+        var rows = Rows(Enumerable.Range(2015, 5).SelectMany(y => new[]
+        {
+            R(SaleStore.Fanza, $"{y}-03-01", $"{y}-03-10", "1,000円"),
+            R(SaleStore.Fanza, $"{y}-09-01", $"{y}-09-10", "1,000円"),
+        }).ToArray());
+        var j = SaleStats.Judge(rows, Now);
+        Assert.Equal(SaleRank.S, j.Rank);
+        Assert.Contains("年0回", j.Reason);
     }
 
     [Fact]
