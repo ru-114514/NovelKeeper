@@ -49,9 +49,9 @@ public static class DataBackup
         }
         finally
         {
-            try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch { }
+            try { if (File.Exists(tmpZip)) File.Delete(tmpZip); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
             SqliteConnection.ClearAllPools();
-            try { Directory.Delete(work, true); } catch { }
+            try { Directory.Delete(work, true); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
         }
     }
 
@@ -78,7 +78,7 @@ public static class DataBackup
         finally
         {
             SqliteConnection.ClearAllPools();
-            try { Directory.Delete(work, true); } catch { }
+            try { Directory.Delete(work, true); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
         }
     }
 
@@ -97,7 +97,7 @@ public static class DataBackup
         }
         catch
         {
-            try { Directory.Delete(pendingDir, true); } catch { }
+            try { Directory.Delete(pendingDir, true); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
             throw;
         }
     }
@@ -155,7 +155,7 @@ public static class DataBackup
     private static bool SchemeRegistered(string scheme)
     {
         try { using var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(scheme); return k != null; }
-        catch { return false; }
+        catch (Exception ex) { Log.Warn("登録されたプロトコルを調べられなかった", ex); return false; }
     }
 
     /// <summary>

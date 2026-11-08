@@ -97,7 +97,7 @@ public partial class EgsClient
                 var path = Path.Combine(AppPaths.Dir, name);
                 if (File.Exists(path)) File.Delete(path);
             }
-            catch { /* 消せなくても動作には影響しない */ }
+            catch (Exception ex) { Log.Warn("古いファイルを消せなかった（動作には影響しない）", ex); }
         }
     }
 
@@ -289,7 +289,7 @@ public partial class EgsClient
                 var clean = Regex.Replace(b, @"\s", "");
                 if (clean == "") return "";
                 try { return Encoding.UTF8.GetString(Convert.FromBase64String(clean)); }
-                catch { return null; }
+                catch (Exception ex) { Log.Warn("感想の base64 を読めなかったので、文章のまま受け取り直す", ex); return null; }
             }
             return r.TryGetValue(alias, out var plain) ? plain : null;
         }
@@ -537,7 +537,7 @@ public partial class EgsClient
         var charset = res.Content.Headers.ContentType?.CharSet;
         if (!string.IsNullOrEmpty(charset))
         {
-            try { enc = Encoding.GetEncoding(charset.Trim('"')); } catch { /* 設定の文字コードを使う */ }
+            try { enc = Encoding.GetEncoding(charset.Trim('"')); } catch (Exception ex) { Log.Warn("応答の文字コードがわからないので、設定の文字コードを使う", ex); }
         }
         return enc.GetString(bytes);
     }

@@ -154,7 +154,7 @@ public partial class MainWindow
             var name = FileVersionInfo.GetVersionInfo(path).ProductName?.Trim();
             return string.IsNullOrEmpty(name) ? null : name;
         }
-        catch { return null; }
+        catch (Exception ex) { Log.Warn("実行ファイルの製品名を読めなかった", ex); return null; }
     }
 
     /// <summary>今使うものを切り替える（一覧の「起動設定」と「▶ 起動」に使われる）</summary>

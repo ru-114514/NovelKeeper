@@ -151,7 +151,7 @@ public partial class ExportTabView : UserControl
     /// </summary>
     private static void DiscardPending()
     {
-        try { if (Directory.Exists(DataBackup.PendingDir)) Directory.Delete(DataBackup.PendingDir, true); } catch { }
+        try { if (Directory.Exists(DataBackup.PendingDir)) Directory.Delete(DataBackup.PendingDir, true); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
     }
 
     /// <summary>このアプリを終了して、少し待ってから起動し直す（取り込みの反映のため。二重起動を防ぐ）</summary>

@@ -209,7 +209,7 @@ public static class GameScanner
                          Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
                      }.Where(Directory.Exists))
             {
-                try { files.AddRange(Directory.GetFiles(sm, "*.lnk", SearchOption.AllDirectories)); } catch { }
+                try { files.AddRange(Directory.GetFiles(sm, "*.lnk", SearchOption.AllDirectories)); } catch (Exception ex) { Log.Warn("スタートメニューのショートカットを読めなかった", ex); }
             }
         }
 
@@ -241,7 +241,7 @@ public static class GameScanner
             foreach (var acf in SafeFiles(steamapps, $"appmanifest_{onlyAppId ?? "*"}.acf"))
             {
                 string text;
-                try { text = File.ReadAllText(acf, Encoding.UTF8); } catch { continue; }
+                try { text = File.ReadAllText(acf, Encoding.UTF8); } catch (Exception ex) { Log.Warn("Steam のゲームの情報を読めなかった", ex); continue; }
 
                 var appId = GetAcfValue(text, "appid");
                 var name = GetAcfValue(text, "name");
@@ -355,7 +355,7 @@ public static class GameScanner
             var product = ReadVersionInfo(path).FirstOrDefault();
             if (product != null) score += 100 * Similarity(product, dirName);
             score -= depth * 50;
-            try { score += Math.Log10(Math.Max(1, new FileInfo(path).Length)) * 10; } catch { }
+            try { score += Math.Log10(Math.Max(1, new FileInfo(path).Length)) * 10; } catch (Exception ex) { Log.Warn("実行ファイルの大きさを読めなかった", ex); }
 
             scored.Add((new ExeCandidate { Path = path, Reason = string.Join("・", reasons) }, score));
         }
@@ -388,7 +388,7 @@ public static class GameScanner
             if (!string.IsNullOrWhiteSpace(v.ProductName)) list.Add(v.ProductName.Trim());
             if (!string.IsNullOrWhiteSpace(v.FileDescription)) list.Add(v.FileDescription.Trim());
         }
-        catch { /* 読めない exe は無視 */ }
+        catch (Exception ex) { Log.Warn("実行ファイルのバージョン情報を読めなかった", ex); }
         return list;
     }
 
@@ -448,12 +448,12 @@ public static class GameScanner
 
     private static IEnumerable<string> SafeDirs(string dir)
     {
-        try { return Directory.GetDirectories(dir); } catch { return Array.Empty<string>(); }
+        try { return Directory.GetDirectories(dir); } catch (Exception ex) { Log.Warn("フォルダの中を読めなかった", ex); return Array.Empty<string>(); }
     }
 
     private static IEnumerable<string> SafeFiles(string dir, string pattern)
     {
-        try { return Directory.GetFiles(dir, pattern); } catch { return Array.Empty<string>(); }
+        try { return Directory.GetFiles(dir, pattern); } catch (Exception ex) { Log.Warn("フォルダの中のファイルを読めなかった", ex); return Array.Empty<string>(); }
     }
 
     private static bool IsUnder(string path, string dir)
@@ -464,7 +464,7 @@ public static class GameScanner
             var d = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
             return p.StartsWith(d, StringComparison.OrdinalIgnoreCase);
         }
-        catch { return false; }
+        catch (Exception ex) { Log.Warn("パスを比べられなかった", ex); return false; }
     }
 
     private static bool SamePath(string a, string b) =>
@@ -472,6 +472,6 @@ public static class GameScanner
 
     private static bool SamePathSafe(string a, string b)
     {
-        try { return !ShortcutResolver.IsUrl(a) && SamePath(a, b); } catch { return false; }
+        try { return !ShortcutResolver.IsUrl(a) && SamePath(a, b); } catch (Exception ex) { Log.Warn("パスを比べられなかった", ex); return false; }
     }
 }

@@ -83,7 +83,7 @@ public partial class PostTabView
     {
         if (string.IsNullOrWhiteSpace(hex)) return null;
         try { return (Color)ColorConverter.ConvertFromString(hex.Trim()); }
-        catch { return null; }
+        catch (Exception ex) { Log.Warn("色の指定を読めなかった", ex); return null; }
     }
 
     private static Brush? ParsePostColor(string? hex) => ParsePostColorValue(hex) is { } c ? PostBrush(c) : null;

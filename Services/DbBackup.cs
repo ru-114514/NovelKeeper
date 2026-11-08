@@ -55,7 +55,7 @@ public static class DbBackup
         catch
         {
             SqliteConnection.ClearAllPools();
-            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
             throw;
         }
     }

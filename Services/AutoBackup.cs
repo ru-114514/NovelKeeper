@@ -178,7 +178,7 @@ public static class AutoBackup
             catch (Exception ex)
             {
                 Log.Warn("データベースのバックアップに失敗", ex);
-                try { if (stage != null && File.Exists(stage)) File.Delete(stage); } catch { }
+                try { if (stage != null && File.Exists(stage)) File.Delete(stage); } catch (Exception ex2) { Log.Warn("一時ファイルを消せなかった", ex2); }
                 return AutoBackupResult.Failed;
             }
         }
@@ -293,7 +293,7 @@ public static class AutoBackup
         }
         catch
         {
-            try { Directory.Delete(pendingDir, true); } catch { }
+            try { Directory.Delete(pendingDir, true); } catch (Exception ex) { Log.Warn("一時ファイルを消せなかった", ex); }
             throw;
         }
     }
@@ -309,7 +309,7 @@ public static class AutoBackup
             cmd.CommandText = "SELECT COUNT(*) FROM games";
             return Convert.ToInt32(cmd.ExecuteScalar());
         }
-        catch { return null; }
+        catch (Exception ex) { Log.Warn("バックアップの件数を数えられなかった", ex); return null; }
     }
 
     private static bool SameContent(string a, string b)
@@ -321,12 +321,12 @@ public static class AutoBackup
             using var sb = File.OpenRead(b);
             return SHA256.HashData(sa).AsSpan().SequenceEqual(SHA256.HashData(sb));
         }
-        catch { return false; }
+        catch (Exception ex) { Log.Warn("バックアップの中身を比べられなかった", ex); return false; }
     }
 
     private static long FreeBytes(string dir)
     {
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))!).AvailableFreeSpace; }
-        catch { return long.MaxValue; } // 調べられないときは、止めない
+        catch (Exception ex) { Log.Warn("ドライブの空き容量を調べられなかった（バックアップは止めない）", ex); return long.MaxValue; } // 調べられないときは、止めない
     }
 }

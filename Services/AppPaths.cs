@@ -19,7 +19,7 @@ public static class AppPaths
         if (!Directory.Exists(dir) && Directory.Exists(oldDir))
         {
             try { Directory.Move(oldDir, dir); }
-            catch { CopyDirectory(oldDir, dir); } // 移せなければコピーする（元は残す）
+            catch { CopyDirectory(oldDir, dir); } // 移せなければコピーする（元は残す）。ログの置き場所がこのフォルダなので、ここではまだ記録できない
         }
 
         Directory.CreateDirectory(dir);
