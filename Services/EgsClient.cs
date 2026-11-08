@@ -380,15 +380,23 @@ public partial class EgsClient
         foreach (var r in rows)
         {
             var storeOk = int.TryParse(r.GetValueOrDefault("store", ""), out var store) && Enum.IsDefined(typeof(SaleStore), store);
-            if (!storeOk || !TryTimestamp(r.GetValueOrDefault("start_timestamp", ""), out var start))
+            // 終了日時は空なら「不明」でよいが、文字があるのに読めないときは、開催中かどうかがわからないので使わない
+            var endText = r.GetValueOrDefault("end_timestamp", "").Trim();
+            DateTime? end = null;
+            var endOk = true;
+            if (endText != "")
+            {
+                if (TryTimestamp(endText, out var e)) end = e;
+                else endOk = false;
+            }
+            if (!storeOk || !endOk || !TryTimestamp(r.GetValueOrDefault("start_timestamp", ""), out var start))
             {
                 skipped++;
                 continue;
             }
-            DateTime? end = TryTimestamp(r.GetValueOrDefault("end_timestamp", ""), out var e) ? e : null;
             list.Add(new SaleRecord((SaleStore)store, r.GetValueOrDefault("name", ""), start, end, r.GetValueOrDefault("content", "")));
         }
-        if (skipped > 0) Log.Warn($"セールの記録のうち {skipped} 件は、ストアか開始日時が読めないので使わなかった");
+        if (skipped > 0) Log.Warn($"セールの記録のうち {skipped} 件は、ストアか開始・終了の日時が読めないので使わなかった");
         // 行はあるのに1件も読めないのは、ページの作りが変わったとき。「記録なし」と取り違えない
         if (skipped > 0 && list.Count == 0)
             throw new EgsException("批評空間のセールの記録を読み取れませんでした（ページの作りが変わった可能性があります）。");

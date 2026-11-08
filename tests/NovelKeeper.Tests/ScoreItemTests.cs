@@ -178,6 +178,17 @@ public class ScoreItemTests
     }
 
     [Fact]
+    public void NewlyNeedsRescore_CountsOnlyGamesThisSaveMakesStale()
+    {
+        // 評価基準のウィンドウは閉じずに続けて保存できるので、すでに知らせた作品を、次の保存でまた数えない
+        var r = Scored(("a", 35), ("b", 20), ("c", 25));
+        var changed = new List<ScoreItem> { I("a", "シナリオ", 40), I("b", "絵", 25), I("c", "音楽", 35) };
+        Assert.True(ScoreItemRules.NewlyNeedsRescore(Items, changed, r));    // 今回の保存で採点し直しになる
+        Assert.False(ScoreItemRules.NewlyNeedsRescore(changed, changed, r)); // 前の保存ですでにそうなっている
+        Assert.False(ScoreItemRules.NewlyNeedsRescore(Items, Items, r));     // 変わらない
+    }
+
+    [Fact]
     public void Stale_RenameCountsAsChange_ButIdKeepsTheScore()
     {
         var r = Scored(("a", 35), ("b", 20), ("c", 25));

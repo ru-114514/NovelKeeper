@@ -50,7 +50,8 @@ public static class SaleStats
     private static readonly Regex BundleRx = new(@"\d+\s*(本|点|作品)\s*で");
     private static readonly Regex PriceRx = new(@"([\d,]+)\s*円");
     // 直後に「ポイント」「pt」「還元」が付く % は値引きではないので除く
-    private static readonly Regex DiscountRx = new(@"(\d+)\s*%(?!\s*(ポイント|pt|還元))", RegexOptions.IgnoreCase);
+    // 小数（12.5%）も読む（整数に四捨五入する）。数字の途中から読み始めないよう、前に数字・小数点がないところから
+    private static readonly Regex DiscountRx = new(@"(?<![\d.])(\d+(?:\.\d+)?)\s*%(?!\s*(ポイント|pt|還元))", RegexOptions.IgnoreCase);
     private static readonly Regex ArrowRx = new(@"([\d,]+)\s*円\s*(→|⇒|->)\s*([\d,]+)\s*円");
 
     /// <summary>
@@ -68,7 +69,9 @@ public static class SaleStats
 
         int? discount = null;
         foreach (Match m in DiscountRx.Matches(s))
-            if (ToInt(m.Groups[1].Value) is int d && d is > 0 and <= 100 && (discount == null || d > discount)) discount = d;
+            if (decimal.TryParse(m.Groups[1].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v)
+                && (int)Math.Round(v, MidpointRounding.AwayFromZero) is int d && d is > 0 and <= 100 && (discount == null || d > discount))
+                discount = d;
 
         if (discount == null && ArrowRx.Match(s) is { Success: true } a
             && ToInt(a.Groups[1].Value) is int before && ToInt(a.Groups[3].Value) is int after

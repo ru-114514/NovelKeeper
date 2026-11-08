@@ -312,6 +312,13 @@ public static class ScoreItemRules
     public static bool NeedsRescore(IReadOnlyList<ScoreItem> items, Review r) =>
         StaleItems(items, r).Count > 0 || HasRemovedItems(items, r);
 
+    /// <summary>
+    /// 今回の保存で、新しく採点し直しが必要になる作品か（いま保存してある基準ではまだ必要ない）。
+    /// 評価基準のウィンドウは閉じずに続けて保存できるので、前の保存で知らせた作品を、また数えないため
+    /// </summary>
+    public static bool NewlyNeedsRescore(IReadOnlyList<ScoreItem> saved, IReadOnlyList<ScoreItem> draft, Review r) =>
+        NeedsRescore(draft, r) && !NeedsRescore(saved, r);
+
     /// <summary>項目別の点数の合計（調整点も含む）が、得点と食い違っているか（批評空間の得点を取り込んだとき、オフの間に得点を直したときなど）</summary>
     public static bool TotalMismatch(Review r, int? myScore) =>
         HasItemScores(r) && r.ItemScores!.Values.Sum() != myScore;

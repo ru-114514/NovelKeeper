@@ -21,6 +21,8 @@ public class SaleStatsTests
     [InlineData("2,090円 50%OFF 20%ポイント還元", 2090, 50)]
     [InlineData("2,090円 10%還元", 2090, null)]
     [InlineData("２，０９０円　５０％ＯＦＦ", 2090, 50)]
+    [InlineData("12.5%OFF", null, 13)]
+    [InlineData("1,000円 7.4%OFF", 1000, 7)]
     [InlineData("10本で10,000円", null, null)]
     [InlineData("3点で5,000円 30%OFF", null, null)]
     [InlineData("", null, null)]
@@ -370,6 +372,28 @@ public class SaleStatsTests
         {
             Row("176", "日付なし", "", "", ""),
             Row("2", "日付が変", "きのう", "", ""),
+        }));
+    }
+
+    [Fact]
+    public void ToSaleRecords_SkipsUnreadableEndDate()
+    {
+        // 終了日時の文字があるのに読めない行は、開催中かどうかがわからないので使わない（「終了日なし＝期間外」と取り違えない）
+        var list = EgsClient.ToSaleRecords(new[]
+        {
+            Row("176", "終了が読めない", "2026-11-01 00:00:00", "2026/11/30 10:00 JST?", ""),
+            Row("2", "残る", "2020-02-01 00:00:00", "2020-02-10 00:00:00", ""),
+        });
+        Assert.Equal(new[] { "残る" }, list.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void ToSaleRecords_AllEndDatesUnreadable_Throws()
+    {
+        Assert.Throws<EgsException>(() => EgsClient.ToSaleRecords(new[]
+        {
+            Row("176", "a", "2026-11-01 00:00:00", "まだ", ""),
+            Row("2", "b", "2026-10-01 00:00:00", "そのうち", ""),
         }));
     }
 

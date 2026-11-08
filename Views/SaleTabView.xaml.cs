@@ -33,7 +33,7 @@ public partial class SaleTabView : UserControl
     internal bool TryHandleEnter(DependencyObject focused)
     {
         if (!ReferenceEquals(focused, SearchBox)) return false;
-        Search_Click(this, new RoutedEventArgs());
+        if (SearchButton.IsEnabled) Search_Click(this, new RoutedEventArgs()); // 検索の最中は何もしない
         return true;
     }
 
@@ -56,19 +56,13 @@ public partial class SaleTabView : UserControl
         }
         SearchButton.IsEnabled = false;
         SearchResultText.Text = "検索しています…";
+        // 前の作品の結果と候補は消す（新しい候補の下に前の作品のランクが残って、見間違えないように）
+        ResultPanel.Visibility = Visibility.Collapsed;
+        SetCandidates(Array.Empty<EgsGame>());
         try
         {
             var games = await _host.Egs.SearchAsync(keyword);
-            CandidateList.SelectionChanged -= CandidateList_SelectionChanged;
-            CandidateList.Items.Clear();
-            foreach (var g in games)
-                CandidateList.Items.Add(new ListBoxItem
-                {
-                    Content = $"{g.Title}　／　{g.Brand}　／　{g.SellDay}",
-                    Tag = g,
-                });
-            CandidateList.SelectionChanged += CandidateList_SelectionChanged;
-            CandidateList.Visibility = games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            SetCandidates(games);
             SearchResultText.Text = games.Count == 0 ? "見つかりませんでした。" : $"{games.Count} 件見つかりました。作品を選ぶと、セールの記録を表示します。";
         }
         catch (Exception ex)
@@ -83,16 +77,50 @@ public partial class SaleTabView : UserControl
         }
     }
 
+    private void SetCandidates(IReadOnlyList<EgsGame> games)
+    {
+        CandidateList.SelectionChanged -= CandidateList_SelectionChanged;
+        CandidateList.Items.Clear();
+        foreach (var g in games)
+            CandidateList.Items.Add(new ListBoxItem { Content = $"{g.Title}　／　{g.Brand}　／　{g.SellDay}", Tag = g });
+        CandidateList.SelectionChanged += CandidateList_SelectionChanged;
+        CandidateList.Visibility = games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>取得を待っている作品（取得中に選び直したら、終わってからいちばん新しく選んだものを取りに行く）</summary>
+    private EgsGame? _wanted;
+    private bool _fetching;
+
     private async void CandidateList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if ((CandidateList.SelectedItem as ListBoxItem)?.Tag is not EgsGame game) return;
+        _wanted = game;
+        // 取得中は一覧を止めず（矢印キーで続けて選べるように）、選び直した作品は、いまの取得が終わってから取りに行く
+        if (_fetching) return;
+        _fetching = true;
+        try
+        {
+            while (_wanted is EgsGame next)
+            {
+                _wanted = null;
+                if (!await ShowSalesAsync(next)) break;
+            }
+        }
+        finally
+        {
+            _fetching = false;
+        }
+    }
+
+    /// <summary>1作品のセールの記録を取得して表示する。ほかの通信中で始められなかったら false</summary>
+    private async Task<bool> ShowSalesAsync(EgsGame game)
+    {
         if (_host.EgsBusy || !_host.BeginEgsWork())
         {
             SearchResultText.Text = BusyMessage;
             ClearCandidateSelection(); // 選んだままだと、通信が終わってから同じ作品を選び直せない
-            return;
+            return false;
         }
-        CandidateList.IsEnabled = false;
         _host.SetStatus($"「{game.Title}」のセールの記録を取得しています…");
         try
         {
@@ -107,13 +135,13 @@ public partial class SaleTabView : UserControl
             Log.Warn("セールの記録の取得に失敗", ex);
             ShowError(game, ex.Message);
             _host.SetStatus("セールの記録を取得できませんでした");
-            ClearCandidateSelection(); // 失敗したあと、同じ作品を選び直して取得し直せるように
+            if (_wanted == null) ClearCandidateSelection(); // 失敗したあと、同じ作品を選び直して取得し直せるように
         }
         finally
         {
             _host.EndEgsWork();
-            CandidateList.IsEnabled = true;
         }
+        return true;
     }
 
     /// <summary>候補一覧の選択を外す（選択の変更で、また取得しに行かないようにして）</summary>

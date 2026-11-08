@@ -192,7 +192,10 @@ public class ScoreCriteriaWindow : Window
         tab.Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = host, Padding = new Thickness(8) };
 
         nameBox.TextChanged += (_, _) =>
+        {
             tab.Header = string.IsNullOrWhiteSpace(nameBox.Text) ? ScoreItemSettings.DefaultName(index) : nameBox.Text.Trim();
+            UpdateState(); // 名前だけ変えたときも「保存していない変更」に数える
+        };
         return editor;
     }
 
@@ -460,8 +463,12 @@ public class ScoreCriteriaWindow : Window
         var drafts = _editors.Select(Draft).ToList();
 
         // 基準を変えると、採点済みの作品のうち何本が「採点し直し」の対象になるかを知らせる（得点は変えない）
-        var affected = _getGames().Count(g => ScoreItemRules.NeedsRescore(
-            drafts[Math.Clamp(g.Review.ScoreTemplate, 0, drafts.Count - 1)], g.Review));
+        // 前の保存ですでに対象になっている作品は数えない（ウィンドウを閉じずに続けて保存できるため）
+        var affected = _getGames().Count(g =>
+        {
+            var t = Math.Clamp(g.Review.ScoreTemplate, 0, drafts.Count - 1);
+            return ScoreItemRules.NewlyNeedsRescore(_cfg.ScoreItemsOf(t), drafts[t], g.Review);
+        });
         if (affected > 0 &&
             MessageBox.Show(this, $"この設定では、項目別に採点済みの {affected} 本が「採点し直し」の対象になります。\n\n" +
                                   "・各作品の得点は変わりません（批評空間にも送りません）\n" +
