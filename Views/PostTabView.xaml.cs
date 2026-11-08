@@ -188,6 +188,16 @@ public partial class PostTabView : UserControl
         if (_postFit) SetPostZoom(PostFitZoom());
     }
 
+    /// <summary>マウスがプレビューの上にあるか（そこでの Ctrl＋ホイールは、タブ全体ではなくプレビューだけを拡大縮小する）</summary>
+    internal bool IsMouseOverPreview => PostScroll.IsMouseOver;
+
+    /// <summary>Ctrl＋0：プレビューを 100% に戻す</summary>
+    internal void ResetPreviewZoom()
+    {
+        _postFit = false;
+        SetPostZoom(1);
+    }
+
     private void PostFit_Click(object sender, RoutedEventArgs e)
     {
         _postFit = true;

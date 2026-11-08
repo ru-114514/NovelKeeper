@@ -137,7 +137,9 @@ public partial class MainWindow
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && (e.Key == Key.D0 || e.Key == Key.NumPad0))
         {
-            SetListZoom(1.0);
+            // 一覧タブは一覧の倍率、投稿設定のプレビューの上はプレビューの倍率、それ以外は開いているタブの倍率を戻す
+            if (ReferenceEquals(MainTabs.SelectedItem, PostTab) && PostView.IsMouseOverPreview) PostView.ResetPreviewZoom();
+            else if (!ResetCurrentTabZoom()) SetListZoom(1.0);
             e.Handled = true;
         }
     }
