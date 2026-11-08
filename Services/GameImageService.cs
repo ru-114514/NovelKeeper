@@ -62,6 +62,12 @@ public class GameImageService
         return File.Exists(path) ? path : null;
     }
 
+    /// <summary>
+    /// 通信せずに出せる画像のパス。画像の表示がオンなら保存済みの画像（差し替えた画像を優先）、
+    /// オフなら差し替えた画像だけ（取得しておいた画像も出さない）。どの画面もこれで決める
+    /// </summary>
+    public static string? Local(int egsId, bool showImages) => showImages ? Cached(egsId) : Custom(egsId);
+
     /// <summary>選んだ画像ファイルを、この作品の画像として保存する。画像として読めなければ false</summary>
     public static bool SetCustom(int egsId, string sourcePath)
     {
@@ -85,7 +91,7 @@ public class GameImageService
     public static void ClearCustom(int egsId)
     {
         try { if (File.Exists(CustomPath(egsId))) File.Delete(CustomPath(egsId)); }
-        catch { /* 使用中などで消せなくても問題ない */ }
+        catch (Exception ex) { Log.Warn("保存した画像を消せませんでした（使用中など）", ex); }
     }
 
     /// <summary>画像のパスを返す。保存していなければ取得する。見つからなければ null</summary>
@@ -129,7 +135,7 @@ public class GameImageService
             if (File.Exists(ImagePath(egsId))) File.Delete(ImagePath(egsId));
             if (File.Exists(NonePath(egsId))) File.Delete(NonePath(egsId));
         }
-        catch { /* 使用中などで消せなくても問題ない */ }
+        catch (Exception ex) { Log.Warn("保存した画像を消せませんでした（使用中など）", ex); }
     }
 
     private static bool IsAllowed(string url) =>

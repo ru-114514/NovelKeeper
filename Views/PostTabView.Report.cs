@@ -562,15 +562,19 @@ public partial class PostTabView
     /// <summary>作品の画像を入れる。保存済みならすぐ、なければ取得してから入れる（取得中に作り直されたら捨てる）</summary>
     private void LoadPostImage(Image img, int egsId)
     {
-        var path = GameImageService.Cached(egsId);
+        var path = GameImageService.Local(egsId, _cfg.ShowImages);
         if (path != null) { SetPostImage(img, path, egsId); return; }
-        if (!_cfg.ShowImages) return; // オフのときは、通信せず、差し替えた画像だけを使う
+        if (!_cfg.ShowImages) return; // オフのときは通信しない
         var version = _postVersion;
         _postImageTasks.Add(Task.Run(async () =>
         {
             string? got;
             try { got = await _host.Images.GetAsync(egsId, CancellationToken.None); }
-            catch { got = null; }
+            catch (Exception ex)
+            {
+                Log.Warn("投稿設定：画像を取得できませんでした", ex);
+                got = null;
+            }
             if (got == null) return;
             await Dispatcher.InvokeAsync(() => { if (version == _postVersion) SetPostImage(img, got, egsId); });
         }));

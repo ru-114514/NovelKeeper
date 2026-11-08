@@ -307,9 +307,8 @@ public partial class SaleTabView : UserControl
         SaleImage.Source = null;
         SaleImageInfo.Text = "";
 
-        string? path;
-        if (!_host.Config.ShowImages) path = GameImageService.Custom(egsId);
-        else if ((path = GameImageService.Cached(egsId)) == null)
+        var path = GameImageService.Local(egsId, _host.Config.ShowImages);
+        if (path == null && _host.Config.ShowImages)
         {
             SaleImageInfo.Text = "画像を取得中…";
             try { path = await _host.Images.GetAsync(egsId, cts.Token); }
@@ -335,6 +334,7 @@ public partial class SaleTabView : UserControl
         catch (Exception ex)
         {
             Log.Warn("セール情報の画像を表示できませんでした", ex);
+            GameImageService.Forget(egsId); // 壊れた画像は消して、次回取り直す（ほかの画面と同じ）
             SaleImageInfo.Text = "NO IMAGE";
         }
     }

@@ -87,9 +87,6 @@ public static class ScoreItemSettings
     public static List<int> UsableTemplates() =>
         Enumerable.Range(0, Templates.Count).Where(i => Templates[i].Count > 0).ToList();
 
-    /// <summary>全基準の、点数を入れる欄の項目（基準をまたいで使う）</summary>
-    public static List<ScoreItem> AllItems() => Templates.SelectMany(t => ScoreItemRules.Fields(t)).Select(f => f.Item).ToList();
-
     /// <summary>作品が使う基準の番号。その基準が使えないときは、使える最初の基準にする（なければ 0）</summary>
     public static int TemplateOf(Review r) =>
         ItemsFor(r.ScoreTemplate).Count > 0 ? r.ScoreTemplate : UsableTemplates().DefaultIfEmpty(0).First();

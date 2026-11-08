@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using NovelKeeper.Services;
 
 namespace NovelKeeper.Views;
 
@@ -106,7 +107,7 @@ public partial class MainWindow
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
-            SetListZoom(_cfg.ListZoom + (e.Delta > 0 ? 0.1 : -0.1));
+            SetListZoom(TabZoomRules.Step(_cfg.ListZoom, e.Delta));
             e.Handled = true;
             return;
         }
@@ -115,13 +116,10 @@ public partial class MainWindow
         e.Handled = true;
     }
 
-    private const double MinZoom = 0.6;
-    private const double MaxZoom = 2.0;
-
     /// <summary>一覧の表示倍率を変える（60%～200%）。倍率は保存して次回も使う</summary>
     private void SetListZoom(double zoom, bool showStatus = true)
     {
-        zoom = Math.Round(Math.Clamp(zoom, MinZoom, MaxZoom), 1);
+        zoom = TabZoomRules.Normalize(zoom); // ほかのタブと同じ範囲（60〜200%、10% きざみ）
         GameGrid.LayoutTransform = Math.Abs(zoom - 1.0) < 0.01 ? Transform.Identity : new ScaleTransform(zoom, zoom);
         if (Math.Abs(zoom - _cfg.ListZoom) > 0.001)
         {

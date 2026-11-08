@@ -288,7 +288,6 @@ public class ScoreItemTests
             Assert.Equal([1, 2], ScoreItemSettings.UsableTemplates());
             Assert.Equal(2, ScoreItemSettings.TemplateOf(new Review { ScoreTemplate = 2 }));
             Assert.Equal(1, ScoreItemSettings.TemplateOf(new Review { ScoreTemplate = 0 })); // 基準1は未使用 → 使える最初の基準
-            Assert.Equal(["物語", "戦闘", "演出"], ScoreItemSettings.AllItems().Select(i => i.Name));
 
             // 作品が使う基準の項目で、採点し直しの要否を判定する
             var r = new Review { ScoreTemplate = 2, ItemScores = new() { ["q"] = 50, ["r"] = 30 }, ItemBasis = new() { ["q"] = new("戦闘", 60), ["r"] = new("演出", 40) } };

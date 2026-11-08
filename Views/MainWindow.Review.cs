@@ -282,15 +282,13 @@ public partial class MainWindow
         DetailImageInfo.Visibility = Visibility.Collapsed;
         DetailImageBox.Visibility = g?.EgsId != null ? Visibility.Visible : Visibility.Collapsed;
         if (g?.EgsId is not int egsId) return;
-        if (!_cfg.ShowImages && GameImageService.Custom(egsId) == null)
+        // 保存済みならすぐ表示。なければ、少し待ってから取得する（一覧を素早く移動しているときに取りに行かない）
+        var path = GameImageService.Local(egsId, _cfg.ShowImages);
+        if (path == null && !_cfg.ShowImages)
         {
-            // オフのときは、通信せず、差し替えた画像だけを表示する
-            ShowImageInfo("画像の表示はオフです");
+            ShowImageInfo("画像の表示はオフです"); // オフのときは通信しない
             return;
         }
-
-        // 保存済みならすぐ表示。なければ、少し待ってから取得する（一覧を素早く移動しているときに取りに行かない）
-        var path = GameImageService.Cached(egsId);
         if (path == null)
         {
             var cts = _imageCts = new CancellationTokenSource();
@@ -301,7 +299,11 @@ public partial class MainWindow
                 path = await Images.GetAsync(egsId, cts.Token);
             }
             catch (OperationCanceledException) { return; }
-            catch { path = null; }
+            catch (Exception ex)
+            {
+                Log.Warn("画像を取得できませんでした", ex);
+                path = null;
+            }
             if (cts.IsCancellationRequested || Selected?.Id != g.Id) return;
         }
 
