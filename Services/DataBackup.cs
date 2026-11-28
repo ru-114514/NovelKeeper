@@ -25,6 +25,9 @@ public static class DataBackup
         "設定のうち、批評空間との連携の設定、フォルダの指定（ゲームのフォルダ・ショートカットのフォルダ・自動バックアップの保存先・背景の画像）、" +
         "管理者権限・自動起動の設定は戻さず、いまのままにします。";
 
+    /// <summary>戻すと、作品ごとの管理者権限の印が外れることの説明（ClearAdminFlags）</summary>
+    public const string AdminFlagsNote = "作品ごとの「管理者権限で起動」の設定は戻さず、すべて外します。";
+
     /// <summary>zip に書き出す。DB は SQLite のバックアップ機能でコピーするので、計測中でも壊れない。途中で止まっても書きかけを残さない</summary>
     public static void Export(string zipPath, string dbPath, string configPath)
     {
@@ -274,6 +277,25 @@ public static class DataBackup
     }
 
     /// <summary>
+    /// 取り込む DB の、作品ごとの「管理者権限で起動」の印をすべて外す。外した作品の数を返す
+    /// （他の人から受け取ったバックアップで、確認なしに管理者権限で起動されないように）。
+    /// トリガーで印を書き戻されないよう、ClearMissingLaunchPaths のあとで呼ぶ
+    /// </summary>
+    internal static int ClearAdminFlags(string dbPath)
+    {
+        using var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString());
+        conn.Open();
+        using (var has = conn.CreateCommand())
+        {
+            has.CommandText = "SELECT COUNT(*) FROM pragma_table_info('games') WHERE name = 'run_as_admin'";
+            if (Convert.ToInt32(has.ExecuteScalar()) == 0) return 0; // 印のない古い形式
+        }
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE games SET run_as_admin = 0 WHERE run_as_admin IS NOT 0";
+        return cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>
     /// 保留中の取り込みがあれば反映する（起動の最初、DB も設定も開く前に呼ぶ）。
     /// 反映の前に、いまの DB を backups に控える。反映したか、失敗したら null 以外のメッセージを返す
     /// </summary>
@@ -301,6 +323,7 @@ public static class DataBackup
             // ネットワーク上のパスや知らない URL で、相手の PC の exe を起動させられたり、認証情報を送らされたりしないように）。
             // 外せなければ反映しない（危ない起動設定が残るかもしれないので。保留のまま残し、次の起動でもう一度試す）
             var cleared = ClearMissingLaunchPaths(newDb);
+            var adminCleared = ClearAdminFlags(newDb);
 
             // 設定を先に、DB を最後に移す。保留の DB が残っていることが「まだ反映していない」の目印なので、
             // 途中で失敗しても、次の起動で残りを反映し直せる（DB だけが新しくなって、設定が取り残されることがない）。
@@ -321,11 +344,12 @@ public static class DataBackup
             try { Directory.Delete(pendingDir, true); }
             catch (Exception ex) { Log.Warn("取り込みに使ったフォルダを削除できませんでした", ex); }
 
-            Log.Info($"バックアップを取り込みました（起動設定を外した作品: {cleared} 件）");
+            Log.Info($"バックアップを取り込みました（起動設定を外した作品: {cleared} 件、管理者権限の設定を外した作品: {adminCleared} 件）");
             return "バックアップを取り込みました。\n\nログイン情報（ID・パスワード）はバックアップに含まれません。\n別のパソコンに戻した場合は、「ログイン設定」タブでログインし直してください。" +
                    (hasConfig ? "\n\n" + KeptSettingsNote : "") +
                    (cleared == 0 ? "" : $"\n\nこのパソコンで使えず（ファイルがない、Steam や DMM Game Player にゲームがない、ネットワーク上の場所、対応していない URL）、" +
-                                        $"起動設定を外した作品が {cleared} 件あります。\n「ゲーム起動設定」タブで、「実行ファイルを自動検出」か、手動の設定をしてください。");
+                                        $"起動設定を外した作品が {cleared} 件あります。\n「ゲーム起動設定」タブで、「実行ファイルを自動検出」か、手動の設定をしてください。") +
+                   (adminCleared == 0 ? "" : $"\n\n「管理者権限で起動」の設定を {adminCleared} 件の作品から外しました。\n必要な作品は、「起動設定」欄の右クリックから設定し直してください。");
         }
         catch (Exception ex)
         {

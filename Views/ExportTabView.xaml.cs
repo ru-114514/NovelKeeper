@@ -141,7 +141,7 @@ public partial class ExportTabView : UserControl
     private bool ConfirmRestore(Window owner, string target, bool withConfig) =>
         MessageBox.Show(owner,
             $"いまの作品 {_db.GetAll().Count} 件を、{target}に置き換えます{(withConfig ? "（設定も戻します）" : "")}。\n" +
-            (withConfig ? DataBackup.KeptSettingsNote + "\n" : "") + "\n" +
+            (withConfig ? DataBackup.KeptSettingsNote + "\n" : "") + DataBackup.AdminFlagsNote + "\n\n" +
             "置き換える前に、いまの内容を backups フォルダに控えとして残します。\n反映のため、アプリを再起動します。よろしいですか？",
             "バックアップから戻す", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
 

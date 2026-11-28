@@ -242,6 +242,54 @@ public class DataBackupTests : IDisposable
         Assert.Equal("#112233", cfg.PostCardColor);
     }
 
+    /// <summary>A・C に「管理者権限で起動」の印を付けた、3作品のバックアップを取り込む。取り込み後の DB と、結果のメッセージを返す</summary>
+    private (string Target, string? Message) ImportBackupWithAdminFlags(string? extraSql = null)
+    {
+        var srcPath = Path.Combine(_dir, "src.db");
+        var src = new NovelKeeper.Data.Database(srcPath);
+        foreach (var (title, admin) in new[] { ("A", true), ("B", false), ("C", true) })
+        {
+            var g = new NovelKeeper.Models.Game { Title = title, RunAsAdmin = admin };
+            src.Insert(g); src.Update(g);
+        }
+        if (extraSql != null)
+        {
+            using var c = new SqliteConnection($"Data Source={srcPath}");
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = extraSql;
+            cmd.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+        var zip = Path.Combine(_dir, "b.zip");
+        DataBackup.Export(zip, srcPath, Path.Combine(_dir, "no_config.json"));
+
+        var target = MakeDb("target.db", 1);
+        var pending = Path.Combine(_dir, "pending");
+        DataBackup.Stage(zip, pending, withConfig: false);
+        var message = DataBackup.ApplyPending(pending, target, Path.Combine(_dir, "target_cfg.json"), Path.Combine(_dir, "backups"));
+        return (target, message);
+    }
+
+    [Fact]
+    public void ApplyPending_ClearsPerGameAdminFlags_AndSaysHowMany()
+    {
+        var (target, message) = ImportBackupWithAdminFlags();
+
+        Assert.All(new NovelKeeper.Data.Database(target).GetAll(), g => Assert.False(g.RunAsAdmin));
+        Assert.Contains("2 件", message);
+        Assert.Contains("管理者権限", message);
+    }
+
+    [Fact]
+    public void ApplyPending_TriggerCannotPutAdminFlagsBack()
+    {
+        var (target, _) = ImportBackupWithAdminFlags(
+            "CREATE TRIGGER put_back AFTER UPDATE OF run_as_admin ON games BEGIN UPDATE games SET run_as_admin = 1 WHERE id = NEW.id; END;");
+
+        Assert.All(new NovelKeeper.Data.Database(target).GetAll(), g => Assert.False(g.RunAsAdmin));
+    }
+
     [Fact]
     public void ImportConfig_Broken_KeepsCurrentSettings()
     {
