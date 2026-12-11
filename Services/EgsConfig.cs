@@ -16,7 +16,7 @@ public class EgsConfig
     /// </summary>
     public const string OfficialHost = "erogamescape.org";
 
-    /// <summary>批評空間の前のホスト（2026年に erogamescape.org へ移った）。前の版で保存した URL を直すのに使う</summary>
+    /// <summary>批評空間の前のホスト（2026年12月に、bot の過剰なアクセスへの対策で URL が erogamescape.org に変わった）。前の版で保存した URL を直すのに使う</summary>
     internal const string OldHost = "erogamescape.dyndns.org";
 
     /// <summary>批評空間の基本URL（相対パスはこれにつなげる）</summary>

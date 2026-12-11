@@ -350,7 +350,7 @@ public class ConfigCompatibilityTests
     [Fact]
     public void OldSiteAddress_IsMovedToNewAddress_OnLoad()
     {
-        // 批評空間の場所が erogamescape.dyndns.org から erogamescape.org に変わった。前の版で保存した URL を、読み込むときに直す
+        // 批評空間の URL が erogamescape.dyndns.org から erogamescape.org に変わった。前の版で保存した URL を、読み込むときに直す
         var dir = Path.Combine(Path.GetTempPath(), "NovelKeeperTests_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
