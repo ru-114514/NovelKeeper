@@ -13,7 +13,8 @@ dotnet run                                                  # アプリを起動
 ```
 
 - SDK は `global.json` で 10.0.403 に固定（`rollForward: disable`）。CI（`.github/workflows/test.yml`）も同じ版で Release ビルドとテストを回す。
-- **`build.bat` は実行しない。** 対話式で、`version.txt` のコミットとタグ付けまで行う配布用スクリプト。`version.txt`（csproj がここから版を読む）も手で書き換えない。
+- `build.bat` は、ユーザーに版を作るよう頼まれたときに実行してよい（2026-12-11 から）。対話式で、`version.txt` のコミットとタグ付けまで行う配布用スクリプト。入力は標準入力で渡す（例：PowerShell で `"\`r\`n\`r\`n" | cmd /c "D:\NovelKeeper\build.bat"`。1つ目の Enter で提案の版、2つ目は最後の pause）。コミットしていない変更があると止まる。`version.txt`（csproj がここから版を読む）は手で書き換えない。
+- 版を作ったあとの流れ：普段使いの exe（`D:\Tools\NovelKeeperDaily`）を `dist\NovelKeeper_vX_lite\NovelKeeper.exe` に入れ替え（旧版は .bak で残す）、`常用のしかた.txt` に記録する。GitHub に出すときは `git push origin main vX` のあと、`gh release create` で zip 2つと `SHA256SUMS_vX.txt` を付ける。リリースノートは前の版の形にそろえ、yomiyasu で推敲してから使う（`dist\RELEASE_NOTES_vX.md` にも残す）。
 
 ## 設計の方針
 
