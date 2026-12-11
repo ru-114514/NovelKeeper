@@ -14,7 +14,10 @@ public class EgsConfig
     /// 批評空間のホスト。パスワードは、このホストにしか送らない
     /// （設定ファイルの BaseUrl は、取り込んだバックアップなどで書き換えられることがあるので、送り先の確認には使わない）
     /// </summary>
-    public const string OfficialHost = "erogamescape.dyndns.org";
+    public const string OfficialHost = "erogamescape.org";
+
+    /// <summary>批評空間の前のホスト（2026年に erogamescape.org へ移った）。前の版で保存した URL を直すのに使う</summary>
+    internal const string OldHost = "erogamescape.dyndns.org";
 
     /// <summary>批評空間の基本URL（相対パスはこれにつなげる）</summary>
     public string BaseUrl { get; set; } = $"https://{OfficialHost}/~ap2/ero/toukei_kaiseki/";
@@ -384,6 +387,7 @@ public class EgsConfig
                 {
                     loaded.FilePath = path;
                     loaded.NormalizeSortPresets();
+                    loaded.MoveFromOldHost();
                     loaded.Save(); // 新しく増えた項目を書き足す
                     return loaded;
                 }
@@ -451,7 +455,33 @@ public class EgsConfig
 
         imported.FilePath = configPath;
         imported.NormalizeSortPresets();
+        imported.MoveFromOldHost();
         imported.Save();
+    }
+
+    /// <summary>
+    /// 批評空間の前のホスト（OldHost）を指す URL を、いまのホストの https に書き換える。
+    /// 前の版で保存した設定では、BaseUrl などが前のホストのままなので、読み込むときに直す
+    /// </summary>
+    internal void MoveFromOldHost()
+    {
+        BaseUrl = NewHostUrl(BaseUrl);
+        SqlPage = NewHostUrl(SqlPage);
+        LoginPage = NewHostUrl(LoginPage);
+        ReviewFormUrl = NewHostUrl(ReviewFormUrl);
+        GamePageUrl = NewHostUrl(GamePageUrl);
+    }
+
+    private static string NewHostUrl(string value)
+    {
+        foreach (var scheme in new[] { "https://", "http://" })
+        {
+            var oldPrefix = scheme + OldHost;
+            if (value.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase) &&
+                (value.Length == oldPrefix.Length || value[oldPrefix.Length] is '/' or '?' or '#'))
+                return "https://" + OfficialHost + value[oldPrefix.Length..];
+        }
+        return value;
     }
 
     /// <summary>フォントの名前だけか（WPF はフォントの指定に「場所#名前」も使えて、ネットワーク上のファイルも読みに行く）</summary>

@@ -348,6 +348,37 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldSiteAddress_IsMovedToNewAddress_OnLoad()
+    {
+        // 批評空間の場所が erogamescape.dyndns.org から erogamescape.org に変わった。前の版で保存した URL を、読み込むときに直す
+        var dir = Path.Combine(Path.GetTempPath(), "NovelKeeperTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "egs_config.json");
+            File.WriteAllText(path, """
+                { "BaseUrl": "https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/",
+                  "GamePageUrl": "http://ErogameScape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game={gameId}",
+                  "LoginPage": "login.php" }
+                """);
+            var cfg = EgsConfig.Load(path);
+            Assert.Equal("https://erogamescape.org/~ap2/ero/toukei_kaiseki/", cfg.BaseUrl);
+            Assert.Equal("https://erogamescape.org/~ap2/ero/toukei_kaiseki/game.php?game={gameId}", cfg.GamePageUrl);
+            Assert.Equal("login.php", cfg.LoginPage);   // 相対のものはそのまま
+            Assert.Contains("erogamescape.org/", File.ReadAllText(path)); // 直した値を保存し直す
+            Assert.DoesNotContain("dyndns", File.ReadAllText(path));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void DefaultBaseUrl_IsOnOfficialHost()
+    {
+        Assert.Equal("erogamescape.org", EgsConfig.OfficialHost);
+        Assert.Equal(EgsConfig.OfficialHost, new Uri(new EgsConfig().BaseUrl).Host);
+    }
+
+    [Fact]
     public void OldScoreItemsWithoutChildrenOrAdjust_LoadAsPlainItems()
     {
         // 小項目・調整点を足す前の版の、任意評価基準の設定（詳しくは ScoreItemGroupTests）

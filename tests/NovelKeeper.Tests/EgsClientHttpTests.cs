@@ -133,9 +133,9 @@ public class EgsClientHttpTests
     // ---- ログイン（パスワードの送り先） ----
 
     [Theory]
-    [InlineData("http://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/login_check.php", "post")]  // 暗号化されない通信
+    [InlineData("http://erogamescape.org/~ap2/ero/toukei_kaiseki/login_check.php", "post")]  // 暗号化されない通信
     [InlineData("https://evil.example.com/steal.php", "post")]                                      // 別のサイト
-    [InlineData("https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/login_check.php", "get")]  // URL にパスワードが載る送り方
+    [InlineData("https://erogamescape.org/~ap2/ero/toukei_kaiseki/login_check.php", "get")]  // URL にパスワードが載る送り方
     public async Task Login_RefusesToSendPassword_ToUnexpectedDestination(string action, string method)
     {
         var (client, site) = Create((_, _) => $"""
@@ -271,14 +271,14 @@ public class EgsClientHttpTests
     [Fact]
     public void StatusError_NamesThePage_ButNotTheQuery()
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, "https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/contents_post.php?data%5Bmemo%5D=secret");
+        using var req = new HttpRequestMessage(HttpMethod.Get, "https://erogamescape.org/~ap2/ero/toukei_kaiseki/contents_post.php?data%5Bmemo%5D=secret");
         using var res = new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = req };
 
         var ex = EgsClient.StatusError(req, res);
 
         Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
         Assert.Contains("404", ex.Message);
-        Assert.Contains("GET https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/contents_post.php", ex.Message);
+        Assert.Contains("GET https://erogamescape.org/~ap2/ero/toukei_kaiseki/contents_post.php", ex.Message);
         Assert.DoesNotContain("secret", ex.Message); // 感想などが載る「?」より後ろは出さない
         Assert.DoesNotContain("転送先", ex.Message);
     }
@@ -286,13 +286,13 @@ public class EgsClientHttpTests
     [Fact]
     public void StatusError_AfterRedirect_NamesBothPages()
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post, "https://erogamescape.dyndns.org/a/contents_post.php");
-        using var redirected = new HttpRequestMessage(HttpMethod.Get, "https://erogamescape.dyndns.org/a/done.php?x=1");
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://erogamescape.org/a/contents_post.php");
+        using var redirected = new HttpRequestMessage(HttpMethod.Get, "https://erogamescape.org/a/done.php?x=1");
         using var res = new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = redirected };
 
         var ex = EgsClient.StatusError(req, res);
 
-        Assert.Contains("POST https://erogamescape.dyndns.org/a/contents_post.php → 転送先 https://erogamescape.dyndns.org/a/done.php", ex.Message);
+        Assert.Contains("POST https://erogamescape.org/a/contents_post.php → 転送先 https://erogamescape.org/a/done.php", ex.Message);
     }
 
     [Fact]
