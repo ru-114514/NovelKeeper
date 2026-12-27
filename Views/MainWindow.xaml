@@ -93,6 +93,12 @@
                                         <Slider x:Name="CardSizeSlider" Width="140" VerticalAlignment="Center" SmallChange="10" LargeChange="20"
                                                 AutomationProperties.Name="カードの大きさ" ToolTip="カードの大きさを変えます（Ctrl＋マウスホイールでも変えられます。Ctrl＋0 で元に戻す）" />
                                     </StackPanel>
+                                    <Button x:Name="FetchImagesButton" Tag="&#xE896;" ContentTemplate="{StaticResource IconLabel}" Click="FetchImages_Click" Visibility="Collapsed"
+                                            ToolTip="画像がまだない作品の画像を、批評空間に登録された販売サイトから取得します" />
+                                    <StackPanel x:Name="FetchImagesPanel" Orientation="Horizontal" Visibility="Collapsed">
+                                        <TextBlock x:Name="FetchImagesText" VerticalAlignment="Center" Margin="2,0,8,0" />
+                                        <Button x:Name="StopFetchButton" Content="やめる" Click="StopFetch_Click" />
+                                    </StackPanel>
                                 </WrapPanel>
                                 <!-- 作品一覧（「起動設定」欄のダブルクリックで起動） -->
                                 <Grid>

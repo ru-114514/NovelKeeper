@@ -169,6 +169,7 @@ public partial class MainWindow
         }
         finally { _suppressSelection = before; }
         ShowInPackageView(items, toTop: !reloaded);
+        UpdateFetchImagesButton();
         if (reloaded || Selected?.Id != _detailGameId) ShowDetail(Selected);
 
         UpdateFilterButtons();

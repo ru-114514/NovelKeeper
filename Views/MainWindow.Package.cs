@@ -35,7 +35,11 @@ public partial class MainWindow
         PackageList.Cards.Drop += Cards_Drop;
 
         CardImages.ShowFetched = _cfg.ShowImages;
-        GameImageService.ImageChanged += id => Dispatcher.InvokeAsync(() => PackageList.ReloadImages(id)); // 別のスレッドから届くことがある
+        GameImageService.ImageChanged += id => Dispatcher.InvokeAsync(() =>
+        {
+            PackageList.ReloadImages(id);
+            UpdateFetchImagesButton();
+        }); // 別のスレッドから届くことがある
 
         PackageViewButton.IsChecked = _cfg.PackageView;
         TableViewButton.IsChecked = !_cfg.PackageView;
@@ -62,6 +66,7 @@ public partial class MainWindow
         var on = _cfg.PackageView;
         PackageList.Visibility = PackageBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         GameGrid.Visibility = ListHScroll.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        UpdateFetchImagesButton();
     }
 
     /// <summary>選んでいる作品が見える位置まで動かす（今の表示のほうを）</summary>
@@ -95,6 +100,87 @@ public partial class MainWindow
     {
         CardImages.ShowFetched = _cfg.ShowImages;
         PackageList.ReloadImages(0);
+        if (!_cfg.ShowImages) _bulkCts?.Cancel(); // オフにしたら、取りに行くのもやめる
+        UpdateFetchImagesButton();
+    }
+
+    // ================================================================
+    // 足りない画像のまとめ取得（進め方は ImageBulkFetch）
+    // ================================================================
+
+    private CancellationTokenSource? _bulkCts; // まとめ取得の間だけ入っている
+
+    private List<int> MissingImages() => ImageBulkFetch.Targets(_allGames, _cfg.ShowBeforePurchase, GameImageService.Settled());
+
+    /// <summary>「足りない画像を取得（本数）」を合わせる。0本のときと、画像の設定がオフのときは出さない</summary>
+    private void UpdateFetchImagesButton()
+    {
+        if (!_cfg.PackageView || _bulkCts != null) return; // 見えていない・取得中は数えない
+        var count = _cfg.ShowImages ? MissingImages().Count : 0;
+        FetchImagesButton.Content = $"足りない画像を取得（{count}）";
+        FetchImagesButton.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void FetchImages_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bulkCts != null) return;
+        if (_egsBusy)
+        {
+            MessageBox.Show("批評空間と通信中です。終わるまでお待ちください。", "足りない画像の取得");
+            return;
+        }
+        var ids = MissingImages();
+        if (ids.Count == 0) return;
+        // 1作品に候補が2〜3か所あることがあり、1か所ごとに1秒以上あける
+        var minutes = Math.Max(1, (int)Math.Ceiling(ids.Count * 3 / 60.0));
+        if (MessageBox.Show($"画像がまだない {ids.Count} 本の画像を、販売サイトから取得します。\n" +
+                            $"サイトに負担をかけないよう1件ずつ間をあけるので、最大で {minutes} 分ほどかかります。\n" +
+                            "その間も普通に使えます。途中でやめても、取れた分は残ります。\n\n始めますか？",
+                "足りない画像の取得", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        await FetchImagesAsync(ids);
+    }
+
+    private async Task FetchImagesAsync(IReadOnlyList<int> ids)
+    {
+        if (_bulkCts != null) return;
+        var cts = _bulkCts = new CancellationTokenSource();
+        FetchImagesButton.Visibility = Visibility.Collapsed;
+        FetchImagesPanel.Visibility = Visibility.Visible;
+        FetchImagesText.Text = "画像の場所を確認中…";
+        StopFetchButton.IsEnabled = true;
+        try
+        {
+            var result = await ImageBulkFetch.RunAsync(ids, group => _egs.GetImageCandidatesAsync(group),
+                (id, urls, token) => Images.FetchAsync(id, urls, spaced: true, token),
+                n => FetchImagesText.Text = $"取得中 {n} / {ids.Count}", cts.Token);
+            if (_exiting) return;
+            var counts = $"取得 {result.Found} 本、サイトに画像なし {result.Missing} 本、失敗 {result.Failed} 本";
+            StatusText.Text = result.End switch
+            {
+                BulkEnd.Canceled => $"画像の取得をやめました（{counts}）",
+                BulkEnd.TooManyErrors => $"通信の失敗が続いたので、画像の取得を止めました（{counts}）。時間をおいて、もう一度お試しください",
+                BulkEnd.LookupFailed => $"批評空間に画像の場所を聞けなかったので、画像の取得を止めました（{counts}）。時間をおいて、もう一度お試しください",
+                _ => $"画像の取得が終わりました（{counts}）",
+            };
+        }
+        catch (Exception ex)
+        {
+            Log.Error("画像のまとめ取得に失敗", ex);
+            StatusText.Text = "画像の取得に失敗しました: " + ex.Message;
+        }
+        finally
+        {
+            _bulkCts = null;
+            FetchImagesPanel.Visibility = Visibility.Collapsed;
+            UpdateFetchImagesButton();
+        }
+    }
+
+    private void StopFetch_Click(object sender, RoutedEventArgs e)
+    {
+        StopFetchButton.IsEnabled = false;
+        FetchImagesText.Text = "やめています…";
+        _bulkCts?.Cancel();
     }
 
     // ================================================================

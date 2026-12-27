@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
         Closed += (_, _) =>
         {
+            _bulkCts?.Cancel(); // 画像のまとめ取得を止める
             _tracker.Dispose();
             _tray.Dispose();
             _floatWindow?.Close(); // 別ウィンドウの詳細欄が残っていると、アプリが終わらないため
