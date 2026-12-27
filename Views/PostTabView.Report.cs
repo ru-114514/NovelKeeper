@@ -161,10 +161,11 @@ public partial class PostTabView
         var inner = new Grid();
         inner.Children.Add(body);
         inner.Children.Add(buttons);
+        if (!measure) AddPostResizeGrips(inner, panel);
         var card = new Border
         {
             Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true, Child = inner,
-            Cursor = System.Windows.Input.Cursors.SizeAll, ToolTip = "ドラッグして移動",
+            Cursor = System.Windows.Input.Cursors.SizeAll, ToolTip = "ドラッグして移動（下の隅のドラッグで大きさを変更）",
             Background = Brushes.Transparent, // 余白でもドラッグを始められるように
         };
         if (frameless)

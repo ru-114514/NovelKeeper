@@ -194,6 +194,97 @@ public class PostLayoutTests
         AssertNoOverlap(l);
     }
 
+    /// <summary>右下の隅：近いカラム・段の境目に合わせる。左上の位置は変えない</summary>
+    [Theory]
+    [InlineData(149, 90, 1, 1)]    // 半分に届かなければ、小さいほう
+    [InlineData(151, 100, 2, 2)]   // 半分を超えたら、大きいほう
+    [InlineData(-500, -500, 1, 1)] // 1カラム・1段より小さくならない
+    [InlineData(9999, 64 * 5, 2, 5)] // 右の端を超えない
+    public void SizeAt_RightCorner_SnapsToCells(double x, double y, int span, int rowSpan)
+    {
+        var l = new PostLayout { Columns = 3 };
+        var a = P(PostPanelKind.TotalTime, 0, 1);
+        l.Panels.Add(a);
+        Assert.Equal((1, span, rowSpan), l.SizeAt(a, fromLeft: false, 100 + x, y, 100));
+    }
+
+    /// <summary>左下の隅：右の端はそのままで、左へ広げる・縮める</summary>
+    [Theory]
+    [InlineData(100, 1, 2)]
+    [InlineData(-50, 0, 3)]
+    [InlineData(900, 2, 1)]
+    public void SizeAt_LeftCorner_KeepsRightEdge(double x, int col, int span)
+    {
+        var l = new PostLayout { Columns = 4 };
+        var a = P(PostPanelKind.TotalTime, 2, 2);
+        l.Panels.Add(a);
+        Assert.Equal((col, span, 2), l.SizeAt(a, fromLeft: true, x, 64 * 4, 100));
+    }
+
+    [Fact]
+    public void SizeAt_Title_ChangesHeightOnly()
+    {
+        var l = PostLayout.CreateDefault();
+        Assert.Equal((0, 2, 4), l.SizeAt(l.Panels[0], fromLeft: false, 10, 64 * 4, 100));
+    }
+
+    [Fact]
+    public void TryResize_Wider_PushesNeighborDown_WithoutOverlap()
+    {
+        var l = PostLayout.CreateDefault();
+        var a = l.Panels.Single(p => p.Kind == PostPanelKind.TotalTime);
+        var right = l.Panels.Single(p => p.Kind == PostPanelKind.ClearCount);
+        Assert.Null(l.TryResize(a, 0, 2, 3));
+        Assert.Equal((2, 0, 2, 3), (a.Row, a.Col, a.Span, a.RowSpan));
+        Assert.True(right.Row >= 5);
+        AssertNoOverlap(l);
+    }
+
+    [Fact]
+    public void TryResize_ToLeft_MovesLeftEdge()
+    {
+        var l = PostLayout.CreateDefault();
+        var a = l.Panels.Single(p => p.Kind == PostPanelKind.ClearCount); // 右のカラム
+        Assert.Null(l.TryResize(a, 0, 2, 2));
+        Assert.Equal((2, 0, 2, 2), (a.Row, a.Col, a.Span, a.RowSpan));
+        AssertNoOverlap(l);
+    }
+
+    /// <summary>はみ出す幅は、左へずらさずに、右の端までにする</summary>
+    [Fact]
+    public void TryResize_TooWide_StopsAtRightEdge()
+    {
+        var l = new PostLayout { Columns = 3 };
+        var a = P(PostPanelKind.TotalTime, 0, 1);
+        l.Panels.Add(a);
+        Assert.Null(l.TryResize(a, 1, 9, 1));
+        Assert.Equal((1, 2), (a.Col, a.Span));
+    }
+
+    /// <summary>置けないとき（壊れた設定で、下にタイトルがあるとき）は、何も変えない</summary>
+    [Fact]
+    public void TryResize_OntoTitle_ChangesNothing()
+    {
+        var l = new PostLayout { Columns = 2 };
+        var a = P(PostPanelKind.TotalTime, 0, 1);
+        l.Panels.AddRange([a, P(PostPanelKind.Title, 1, 0, span: 2)]);
+        Assert.False(l.PlanResize(a, 0, 2, 3).Ok);
+        Assert.NotNull(l.TryResize(a, 0, 2, 3));
+        Assert.Equal((0, 1, 1, 1), (a.Row, a.Col, a.Span, a.RowSpan));
+    }
+
+    /// <summary>ドラッグ中の案内：ずれるかどうかだけを調べ、何も変えない</summary>
+    [Fact]
+    public void PlanResize_TellsShift_AndChangesNothing()
+    {
+        var l = PostLayout.CreateDefault();
+        var a = l.Panels.Single(p => p.Kind == PostPanelKind.TotalTime);
+        var before = l.Panels.Select(p => (p.Row, p.Col, p.Span, p.RowSpan)).ToList();
+        Assert.Equal((true, true), l.PlanResize(a, 0, 2, 2));
+        Assert.Equal((true, false), l.PlanResize(a, 0, 1, 1));
+        Assert.Equal(before, l.Panels.Select(p => (p.Row, p.Col, p.Span, p.RowSpan)));
+    }
+
     [Fact]
     public void TryMove_OntoPanel_ShiftsDownwardsInCascade_AndNeverTouchesTitle()
     {

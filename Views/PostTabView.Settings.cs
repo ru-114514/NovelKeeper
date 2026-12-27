@@ -22,13 +22,10 @@ public partial class PostTabView
         PostSetKindBox.ItemsSource = PostLayout.AllKinds.Select(PostLayout.DefaultTitle).ToList();
         PostSetKindBox.SelectedIndex = (int)panel.Kind;
         PostSetTitleBox.Text = panel.Title ?? "";
-        PostSetRowBox.Text = (panel.Row + 1).ToString();
         PostSetColBox.ItemsSource = Enumerable.Range(1, layout.Columns).Select(i => $"{i} 列目").ToList();
-        PostSetColBox.SelectedIndex = Math.Clamp(panel.Col, 0, layout.Columns - 1);
         PostSetSpanBox.ItemsSource = Enumerable.Range(1, layout.Columns).Select(i => $"横 {i} カラム").ToList();
-        PostSetSpanBox.SelectedIndex = Math.Clamp(panel.Span - 1, 0, layout.Columns - 1);
         PostSetRowSpanBox.ItemsSource = Enumerable.Range(1, PostLayout.MaxRowSpan).Select(i => $"縦 {i} 段").ToList();
-        PostSetRowSpanBox.SelectedIndex = Math.Clamp(panel.RowSpan, 1, PostLayout.MaxRowSpan) - 1;
+        ShowPostSettingsPlace(panel);
         PostSetCountBox.Text = panel.ItemCount.ToString();
         PostSetItemColsBox.ItemsSource = new[] { "自動", "1", "2", "3", "4" };
         PostSetItemColsBox.SelectedIndex = Math.Clamp(panel.ItemColumns, 0, 4);
@@ -53,6 +50,15 @@ public partial class PostTabView
         _postLoading = false;
         UpdatePostSettingsGroups();
         PostSettingsPanel.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>場所と大きさの欄だけを、パネルの今の値にする（ドラッグで変えたとき。ほかの欄の書きかけは残す）</summary>
+    private void ShowPostSettingsPlace(PostPanel panel)
+    {
+        PostSetRowBox.Text = (panel.Row + 1).ToString();
+        PostSetColBox.SelectedIndex = Math.Clamp(panel.Col, 0, Layout.Columns - 1);
+        PostSetSpanBox.SelectedIndex = Math.Clamp(panel.Span - 1, 0, Layout.Columns - 1);
+        PostSetRowSpanBox.SelectedIndex = Math.Clamp(panel.RowSpan, 1, PostLayout.MaxRowSpan) - 1;
     }
 
     private void PostSetClose_Click(object sender, RoutedEventArgs e)

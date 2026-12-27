@@ -337,15 +337,50 @@ public class PostLayout
     private record MovePlan(IReadOnlyList<(PostPanel Panel, int Row, int Col)> Moves, PostPanel? Swap);
 
     /// <summary>縦幅を変える。下のパネルに重なるときは、重なる相手を下へずらす（入れ替えはしない）。置けないときは、理由を返して何も変えない</summary>
-    public string? TryResize(PostPanel p, int rowSpan)
+    public string? TryResize(PostPanel p, int rowSpan) => TryResize(p, p.Col, p.Span, rowSpan);
+
+    /// <summary>左の端・横幅・縦幅を変える。重なる相手の扱いは、縦幅だけのときと同じ</summary>
+    public string? TryResize(PostPanel p, int col, int span, int rowSpan)
     {
-        rowSpan = Math.Clamp(rowSpan, 1, MaxRowSpan);
-        var old = p.RowSpan;
-        p.RowSpan = rowSpan;
-        var plan = Plan(p, p.Row, p.Col, allowSwap: false);
-        if (plan == null) { p.RowSpan = old; return "縦幅を広げると、段の上限を超えます。"; }
+        if (PlanResizeMoves(p, ref col, ref span, ref rowSpan) is not { } plan) return "その大きさには、できません（タイトルと重なるか、段の上限を超えます）。";
+        (p.Col, p.Span, p.RowSpan) = (col, span, rowSpan);
         foreach (var (panel, r, c) in plan.Moves) (panel.Row, panel.Col) = (r, c);
         return null;
+    }
+
+    /// <summary>ドラッグ中の見た目用：その大きさにできるか、ほかのパネルがずれるか（何も変えない）</summary>
+    public (bool Ok, bool Shift) PlanResize(PostPanel p, int col, int span, int rowSpan)
+    {
+        var plan = PlanResizeMoves(p, ref col, ref span, ref rowSpan);
+        return (plan != null, plan != null && plan.Moves.Any(m => !ReferenceEquals(m.Panel, p)));
+    }
+
+    /// <summary>大きさを範囲に収め、その大きさにしたときの動きを求める（パネルの値は元に戻す）</summary>
+    private MovePlan? PlanResizeMoves(PostPanel p, ref int col, ref int span, ref int rowSpan)
+    {
+        if (IsFullWidth(p.Kind)) (col, span) = (0, Columns);
+        col = Math.Clamp(col, 0, Columns - 1);
+        span = Math.Clamp(span, 1, Columns - col);
+        rowSpan = Math.Clamp(rowSpan, 1, MaxRowSpan);
+        var old = (p.Span, p.RowSpan);
+        (p.Span, p.RowSpan) = (span, rowSpan);
+        try { return Plan(p, p.Row, col, allowSwap: false); }
+        finally { (p.Span, p.RowSpan) = old; }
+    }
+
+    /// <summary>
+    /// 下の隅を (x, y) までドラッグしたときの大きさ（近いカラム・段の境目に合わせる。何も変えない）。
+    /// 右下の隅なら左の端、左下の隅なら右の端は動かさない。タイトルは縦幅だけ変わる
+    /// </summary>
+    public (int Col, int Span, int RowSpan) SizeAt(PostPanel p, bool fromLeft, double x, double y, double columnWidth)
+    {
+        var rowSpan = Math.Clamp((int)Math.Round(y / RowUnitPx) - p.Row, 1, MaxRowSpan);
+        if (IsFullWidth(p.Kind)) return (0, Columns, rowSpan);
+        var edge = (int)Math.Round(x / columnWidth);
+        var right = p.Col + p.Span;
+        if (!fromLeft) return (p.Col, Math.Clamp(edge - p.Col, 1, Columns - p.Col), rowSpan);
+        var col = Math.Clamp(edge, 0, right - 1);
+        return (col, right - col, rowSpan);
     }
 
     private MovePlan? Plan(PostPanel p, int row, int col, bool allowSwap = true)

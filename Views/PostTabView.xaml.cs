@@ -69,7 +69,7 @@ public partial class PostTabView : UserControl
     private readonly List<Task> _postImageTasks = new();
     private List<string> _postBrands = new();
     private List<Game> _postGames = new();
-    private readonly List<FrameworkElement> _postEditButtons = new(); // 各パネルの ⚙ ×（画像には入れない）
+    private readonly List<FrameworkElement> _postEditButtons = new(); // 各パネルの ⚙ × と、隅のつまみ（画像には入れない）
     private PostPanel? _postEditing;                                  // 設定を開いているパネル
     private List<PostPick> _postPicks = new();
     private readonly System.Collections.ObjectModel.ObservableCollection<PostPick> _postChosen = new();
