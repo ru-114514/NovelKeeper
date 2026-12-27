@@ -275,6 +275,7 @@ public partial class MainWindow : Window
         _loadingDetail = true;
         DetailTitle.Text = g?.Title ?? "";
         ShowDetailPriority(g);
+        ShowDetailMemo(g);
         TargetGrid.ItemsSource = g?.Targets;
         if (!edited.Contains("progress"))
         {

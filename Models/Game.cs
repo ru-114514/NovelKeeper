@@ -11,8 +11,13 @@ public enum GameStatus
 }
 
 /// <summary>ツールで管理する1作品</summary>
-public class Game
+public class Game : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>中身を変えたことを画面に知らせる（使い回されるカードは、これがないと同じ作品の表示を読み直さない）</summary>
+    public void NotifyChanged() => PropertyChanged?.Invoke(this, new(null));
+
     public long Id { get; set; }
 
     // ---- 批評空間から取得する情報 ----
@@ -209,6 +214,15 @@ public class Game
     /// <summary>実行ファイルが未設定か（一覧の「起動設定」欄で使う）</summary>
     public bool IsLaunchUnset => string.IsNullOrWhiteSpace(ExePath);
     public bool IsLaunchSet => !IsLaunchUnset;
+    /// <summary>プレイメモ（どこまで進めたか、攻略ページなど。このツールだけに保存し、批評空間には送らない）</summary>
+    public string PlayMemo { get; set; } = "";
+    public bool HasPlayMemo => !string.IsNullOrWhiteSpace(PlayMemo);
+
+    /// <summary>「メモ」のボタンにマウスを合わせたときの説明（長いメモは途中まで）</summary>
+    public string PlayMemoTip =>
+        !HasPlayMemo ? "プレイメモを書く（批評空間には送りません）"
+        : PlayMemo.Trim() is { Length: > 300 } s ? s[..300] + "…" : PlayMemo.Trim();
+
     /// <summary>前回、起動できなかったファイル（起動できたら空にする）。別のファイルを選び直したときは、数えない</summary>
     public string? LaunchErrorPath { get; set; }
 

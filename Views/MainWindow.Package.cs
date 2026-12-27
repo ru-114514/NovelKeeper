@@ -23,6 +23,7 @@ public partial class MainWindow
         GameGrid.SelectionChanged += (_, _) => PackageList.ShowSelected(Selected, scroll: _cfg.PackageView && !_suppressSelection);
         PackageList.LaunchRequested += LaunchFromCard;
         PackageList.TargetMenuRequested += ShowTargetMenu;
+        PackageList.MemoRequested += OpenPlayMemo;
         PackageList.WheelZoom += delta => SetCardWidth(PackageLayout.StepWidth(_cfg.PackageCardWidth, delta));
 
         CardSizeSlider.Minimum = PackageLayout.MinWidth;

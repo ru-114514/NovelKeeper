@@ -276,6 +276,7 @@
                                             <Button Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
                                                     Style="{DynamicResource AccentButtonStyle}" Margin="0,2,4,2" ToolTip="この作品を起動します" />
                                             <Button x:Name="DetailPriorityButton" Click="DetailPriority_Click" />
+                                            <Button x:Name="DetailMemoButton" Content="プレイメモ" Click="DetailMemo_Click" />
                                         </WrapPanel>
                                     </Border>
 

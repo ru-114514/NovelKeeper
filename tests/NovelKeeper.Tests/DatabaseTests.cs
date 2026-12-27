@@ -65,6 +65,38 @@ public sealed class DatabaseTests : IDisposable
         Assert.True(new Database(path).Get(g.Id)!.IsLaunchFailed);
     }
 
+    [Fact]
+    public void PlayMemo_IsKept_WhenOtherItemsAreSavedOrSynced()
+    {
+        var db = NewDb(out var path);
+        var g = new Game { Title = "A", EgsId = 1 };
+        db.Insert(g);
+        db.SetPlayMemo(g.Id, "2周目の途中\nhttps://example.com/");
+        // 古い内容を持ったままの保存・同期で、メモが消えない
+        db.Update(g);
+        db.UpdateFromSync(g);
+        var saved = new Database(path).Get(g.Id)!;
+        Assert.Equal("2周目の途中\nhttps://example.com/", saved.PlayMemo);
+        Assert.True(saved.HasPlayMemo);
+        Assert.Equal("", saved.Review.Memo); // 批評空間に送る長文感想とは別のもの
+        Assert.Empty(saved.PendingReview);
+
+        db.SetPlayMemo(g.Id, " \r\n ");
+        Assert.False(db.Get(g.Id)!.HasPlayMemo); // 空白だけなら、メモなしに戻す
+    }
+
+    [Fact]
+    public void DatabaseOfVersion2_GetsThePlayMemoColumn()
+    {
+        var db = NewDb(out var path);
+        db.Insert(new Game { Title = "A" });
+        Scalar(path, "ALTER TABLE games DROP COLUMN play_memo; PRAGMA user_version = 2; SELECT 1");
+        var g = new Database(path).GetAll().Single();
+        Assert.False(g.HasPlayMemo);
+        new Database(path).SetPlayMemo(g.Id, "メモ");
+        Assert.Equal("メモ", new Database(path).Get(g.Id)!.PlayMemo);
+    }
+
     private static long Scalar(string path, string sql)
     {
         using var c = new SqliteConnection($"Data Source={path}");
@@ -97,7 +129,7 @@ public sealed class DatabaseTests : IDisposable
         var db = new Database(path);
         var g = Assert.Single(db.GetAll());
         Assert.Equal(@"C:\a.exe", Assert.Single(g.Targets).Path); // 以前の「実行ファイル1つ」の設定が、起動するものに移る
-        Assert.Equal(2, Scalar(path, "PRAGMA user_version"));
+        Assert.Equal(3, Scalar(path, "PRAGMA user_version"));
 
         // 移したあとは、開き直しても作り変えない（外した起動先が、また足されることはない）
         db.DeleteTarget(g.Targets[0].Id);

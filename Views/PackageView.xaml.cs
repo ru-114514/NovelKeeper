@@ -51,6 +51,9 @@ public partial class PackageView : UserControl
     /// <summary>この作品の ▼（起動するものを選ぶ）が押された</summary>
     public event Action<Game, Button>? TargetMenuRequested;
 
+    /// <summary>この作品の「メモ」が押された（作品は選ばない。書きかけの確認を出さずに、すぐ書けるように）</summary>
+    public event Action<Game>? MemoRequested;
+
     /// <summary>Ctrl＋ホイール（回した量）</summary>
     public event Action<int>? WheelZoom;
 
@@ -167,6 +170,11 @@ public partial class PackageView : UserControl
     private void Launch_Click(object sender, RoutedEventArgs e)
     {
         if (GameAt(sender) is { } g) LaunchRequested?.Invoke(g);
+    }
+
+    private void Memo_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameAt(sender) is { } g) MemoRequested?.Invoke(g);
     }
 
     private void TargetMenu_Click(object sender, RoutedEventArgs e)

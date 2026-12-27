@@ -182,6 +182,7 @@ public partial class MainWindow
             TargetGrid.ItemsSource = g.Targets;
             if (selectTargetId != null) TargetGrid.SelectedItem = g.Targets.FirstOrDefault(t => t.Id == selectTargetId);
         }
+        g.NotifyChanged(); // カードの「起動」「設定」も合わせる
         GameGrid.Items.Refresh();
         UpdateFilterButtons(); // 「要対応」「起動設定が未設定」の件数が変わるため
         _tracker.InvalidateGames();

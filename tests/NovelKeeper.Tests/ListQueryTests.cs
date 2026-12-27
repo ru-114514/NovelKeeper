@@ -44,6 +44,14 @@ public class ListQueryTests
     public void Matches_BrandNull_DoesNotThrow()
         => Assert.False(ListQuery.Matches(new Game { Title = "作品", Brand = null }, "Navel"));
 
+    [Fact]
+    public void PlayMemoTip_ShowsTheMemo_AndCutsLongOnes()
+    {
+        Assert.Contains("批評空間には送りません", new Game().PlayMemoTip);
+        Assert.Equal("続きから", new Game { PlayMemo = " 続きから\n" }.PlayMemoTip);
+        Assert.Equal(301, new Game { PlayMemo = new string('あ', 1000) }.PlayMemoTip.Length);
+    }
+
     // ---------------- 絞り込み ----------------
 
     private static List<Game> Samples() =>
