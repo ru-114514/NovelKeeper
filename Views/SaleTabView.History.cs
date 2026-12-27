@@ -98,6 +98,7 @@ public partial class SaleTabView
 
     private void HistoryGrid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject d && ViewHelpers.FindParent<Button>(d) != null) return; // ✕ の上
         if (ItemsControl.ContainerFromElement(HistoryGrid, (DependencyObject)e.OriginalSource) is DataGridRow) OpenHistory();
     }
 
@@ -114,6 +115,15 @@ public partial class SaleTabView
         HistoryDeleteButton.IsEnabled = HistoryGrid.SelectedItems.Count > 0;
     }
 
+    /// <summary>行の右端の ✕：その作品だけを、確認なしで外す</summary>
+    private void HistoryRowDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is SaleHistoryRow r) RemoveHistory([r.Entry.EgsId]);
+    }
+
+    /// <summary>ダブルクリックの2回目は受けない（外したあとに上がってきた、次の行まで外してしまわないように）</summary>
+    private void HistoryRowDelete_MouseDown(object sender, MouseButtonEventArgs e) => e.Handled = e.ClickCount > 1;
+
     private void HistoryDelete_Click(object sender, RoutedEventArgs e) => DeleteHistory();
 
     /// <summary>選んだ作品を一覧から外す（検索すればまた入るので、1件なら確認しない）</summary>
@@ -123,6 +133,11 @@ public partial class SaleTabView
         if (ids.Count == 0) return;
         if (ids.Count > 1 && MessageBox.Show(_host.Window, $"{ids.Count} 件を「検索した作品」から外しますか？\n（NovelKeeper の作品や、批評空間の記録は変わりません）", "検索した作品",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        RemoveHistory(ids);
+    }
+
+    private void RemoveHistory(HashSet<int> ids)
+    {
         _history.RemoveAll(e => ids.Contains(e.EgsId));
         SaveHistory();
         _host.SetStatus($"「検索した作品」から {ids.Count} 件を外しました");
