@@ -76,15 +76,6 @@ public class SaleHistoryTests
     }
 
     [Fact]
-    public void LowestNow_HasOnlySalesAtLowestPrice()
-    {
-        var past = Rec(-400, -390, "2,500円");
-        var map = SaleHistory.LowestNow([E(1, past), E(2, past, Rec(-1, 5, "3,000円")), E(3, past, Rec(-1, 5, "2,500円")), E(4, past, Rec(-1, 6, "2,000円"))], Now);
-        Assert.Equal([3, 4], map.Keys.Order());
-        Assert.Equal((Now.AddDays(6), "初の最安値"), map[4]);
-    }
-
-    [Fact]
     public void Put_ReplacesSameGame_AndDropsTheOldestOverLimit()
     {
         var list = new List<SaleHistoryEntry>();

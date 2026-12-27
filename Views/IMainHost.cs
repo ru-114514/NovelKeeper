@@ -33,9 +33,6 @@ internal interface IMainHost
     /// <summary>「一覧」タブを読み直す（優先作品の「特例」列などを合わせる）</summary>
     void ReloadList();
 
-    /// <summary>セールで最安値の作品（批評空間の ID → 終わりの日時と札の文字）を、「一覧」タブの表示に合わせる</summary>
-    void SetSaleLowest(Dictionary<int, (DateTime Until, string Text)> lowest);
-
     /// <summary>批評空間と通信中か（同期・取り込み・反映・ログイン）</summary>
     bool EgsBusy { get; }
 

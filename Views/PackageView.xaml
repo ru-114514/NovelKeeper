@@ -75,16 +75,10 @@
                                     </Border>
                                     <views:CardCover x:Name="Cover" Game="{Binding}" />
 
-                                    <!-- 発売前・購入前・最安値の札 -->
-                                    <StackPanel Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                        <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="0,0,0,3" HorizontalAlignment="Left" Visibility="Collapsed">
-                                            <TextBlock x:Name="BadgeText" Text="{Binding Category}" FontSize="11" FontWeight="Bold" />
-                                        </Border>
-                                        <!-- セール中で、過去最安値以下（セール情報タブで調べた作品だけ） -->
-                                        <Border x:Name="SaleBadge" CornerRadius="3" Padding="4,1" HorizontalAlignment="Left" Background="{StaticResource SaleLowestFill}" ToolTip="{Binding SaleLowestTip}">
-                                            <TextBlock Text="{Binding SaleLowestText}" FontSize="11" FontWeight="Bold" Foreground="White" />
-                                        </Border>
-                                    </StackPanel>
+                                    <!-- 発売前・購入前の札 -->
+                                    <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+                                        <TextBlock x:Name="BadgeText" Text="{Binding Category}" FontSize="11" FontWeight="Bold" />
+                                    </Border>
 
                                     <!-- マウスを乗せるか、キーボードで選ぶと出る帯：状態・得点・起動 -->
                                     <Border x:Name="Band" VerticalAlignment="Bottom" CornerRadius="0,0,6,6" Background="{StaticResource CardBandFill}" Padding="6" Visibility="Collapsed">
@@ -118,9 +112,6 @@
                                 </Trigger>
                                 <DataTrigger Binding="{Binding MyScore}" Value="{x:Null}">
                                     <Setter TargetName="ScoreText" Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding SaleLowestText}" Value="">
-                                    <Setter TargetName="SaleBadge" Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding HasPlayMemo}" Value="True">
                                     <Setter TargetName="MemoButton" Property="Visibility" Value="Visible" />

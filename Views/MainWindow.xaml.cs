@@ -102,7 +102,6 @@ public partial class MainWindow : Window
         ExportView.Init(this);
         SummaryView.Init(this);
         SaleView.Init(this);
-        Activated += (_, _) => SaleView.SyncLowest();
         PostView.Init(this);
         LaunchView.Init(this);
         LoginView.Init(this);

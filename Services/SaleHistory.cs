@@ -82,11 +82,6 @@ public static class SaleHistory
         entries.Select(e => Describe(e, now)).OrderByDescending(r => r.OnSale).ThenByDescending(r => r.Lowest)
             .ThenBy(r => r.Judgement.Rank ?? (SaleRank)99).ThenByDescending(r => r.Entry.CheckedAt).ToList();
 
-    /// <summary>今、過去最安値以下で売られている作品（批評空間の ID → 終わりの日時と、札の文字）。一覧画面の「最安値」の札に使う</summary>
-    public static Dictionary<int, (DateTime Until, string Text)> LowestNow(IEnumerable<SaleHistoryEntry> entries, DateTime now) =>
-        entries.Select(e => Describe(e, now)).Where(r => r.IsLowest && r.Sale!.End != null)
-            .ToDictionary(r => r.Entry.EgsId, r => (r.Sale!.End!.Value, r.LowestText));
-
     /// <summary>作品を入れる（同じ作品は置き換える）。多すぎるときは、確認の古いものから外す</summary>
     public static void Put(List<SaleHistoryEntry> list, SaleHistoryEntry entry)
     {
