@@ -133,6 +133,7 @@ public partial class ExportTabView
     /// <summary>世代の一覧から選んで戻す（戻す前に、いまの内容を控えとして残し、アプリが再起動する）</summary>
     private void AutoBackupRestore_Click(object sender, RoutedEventArgs e)
     {
+        if (!_host.ConfirmLeaveDetail()) return; // 詳細欄に保存していない変更があれば、先に聞く
         var gens = AutoBackup.List(AutoBackup.BackupDir);
         if (gens.Count == 0)
         {

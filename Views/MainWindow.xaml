@@ -402,6 +402,7 @@
                                             <!-- ③ 保存と操作 -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
                                                 <CheckBox x:Name="PushOnSaveCheck" Content="保存時に批評空間へ反映する" IsChecked="True" Margin="0,0,0,8" />
+                                                <TextBlock x:Name="UnsavedText" Text="未保存の変更があります" Margin="2,0,0,4" Visibility="Collapsed" />
                                                 <Button Content="保存" Click="Save_Click" FontWeight="Bold" HorizontalAlignment="Stretch" />
                                                 <TextBlock x:Name="DetailInfo" Margin="0,12,0,8" TextWrapping="Wrap" Opacity="0.7" />
                                                 <Button x:Name="DiscardPendingButton" Content="未反映の変更を破棄" Click="DiscardPending_Click" HorizontalAlignment="Stretch"

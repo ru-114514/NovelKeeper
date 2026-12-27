@@ -297,9 +297,13 @@ public partial class MainWindow
 
         // 「起動設定」欄の上で右クリックしたら、起動するもの（収録作など）の選び替えを先頭に出す
         var cell = FindParent<DataGridCell>(e.OriginalSource as DependencyObject);
-        if (cell?.Column?.Header?.ToString() == "起動設定" && cell.DataContext is Game g)
+        if (cell?.Column?.Header?.ToString() == "起動設定" && cell.DataContext is Game cellGame)
         {
-            GameGrid.SelectedItem = g;
+            if (!TrySelectGame(cellGame.Id) || Selected is not { } g)
+            {
+                e.Handled = true; // 未保存の確認で「戻る」が選ばれたので、メニューも出さない
+                return;
+            }
             if (g.Targets.Count > 0)
             {
                 menu.Items.Add(new MenuItem { Header = "起動ファイル一覧", IsEnabled = false });

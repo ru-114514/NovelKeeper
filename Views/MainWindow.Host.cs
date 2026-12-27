@@ -70,8 +70,7 @@ public partial class MainWindow : ISettingsHost
         }
         if (Find() is { } game)
         {
-            GameGrid.SelectedItem = game;
-            GameGrid.ScrollIntoView(game);
+            if (TrySelectGame(game.Id)) GameGrid.ScrollIntoView(Selected);
         }
     }
 }

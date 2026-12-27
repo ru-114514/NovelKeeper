@@ -21,14 +21,20 @@ public partial class MainWindow
             ClearDatePicker.SelectedDate = DateTime.Today; // クリア日の初期値は今日
     }
 
-    private async void Save_Click(object sender, RoutedEventArgs e)
+    private void Save_Click(object sender, RoutedEventArgs e)
     {
-        var g = Selected;
-        if (g == null) return;
+        if (_detailGameId is long id && SaveDetail()) PushAfterSave(id);
+    }
+
+    /// <summary>詳細欄の内容を検査して、ツールに保存する。入力エラーや「いいえ」で保存しなかったときは false</summary>
+    private bool SaveDetail()
+    {
+        var g = FindInList(_detailGameId);
+        if (g == null) return false;
 
         // 任意評価基準：項目別の採点にエラーがあれば、赤字で知らせて保存しない（批評空間にも送らない）
         var scoreCheck = CheckScoreItemsForSave();
-        if (scoreCheck == null) return;
+        if (scoreCheck == null) return false;
 
         // 得点のチェック（空欄は「未入力」）。項目別の採点があるときは、その合計が得点になる
         int? score = null;
@@ -39,14 +45,14 @@ public partial class MainWindow
             MessageBox.Show($"「{g.Title}」の得点（{g.MyScore}）は、項目の合計（{scoreCheck.Total}）に置き換わります。\n\n" +
                             "批評空間に反映すると、批評空間側の得点も変わります。\n続けますか？\n（［いいえ］で保存を中止します）",
                 "得点の置き換え", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
+            return false;
 
         if (scoreText != "")
         {
             if (!int.TryParse(scoreText, out var sv) || sv < 0 || sv > 100)
             {
                 MessageBox.Show("得点は 0～100 の整数で入力してください。", "入力エラー");
-                return;
+                return false;
             }
             score = sv;
         }
@@ -56,7 +62,7 @@ public partial class MainWindow
             MessageBox.Show($"「{g.Title}」の得点（{g.MyScore}）を空欄にします。\n\n" +
                             "批評空間に反映すると、批評空間側の得点も消えます。\n続けますか？\n（［いいえ］で保存を中止します）",
                 "得点を空欄にする", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
+            return false;
 
         // 購入額（円。任意。カンマ・円記号は無視する。空欄は「未入力」）
         int? price = null;
@@ -66,14 +72,14 @@ public partial class MainWindow
             if (!int.TryParse(priceText, out var pv) || pv < 0 || pv > 99_999_999)
             {
                 MessageBox.Show("購入額は 0～99,999,999 の整数（円）で入力してください。", "入力エラー");
-                return;
+                return false;
             }
             price = pv;
         }
 
         // 得点登録フォームのその他の項目
         var review = ReadReviewFromUi(g);
-        if (review == null) return;
+        if (review == null) return false;
         ApplyScoreItemsToReview(review, scoreCheck);
 
         var before = SavedState.Of(g);
@@ -94,10 +100,16 @@ public partial class MainWindow
             };
         if (g.EgsId != null) g.PendingReview.UnionWith(PushEngine.ChangedKeys(before, g)); // 反映するまで「未反映」として覚えておく
         _db.Update(g);
-        _detailDirty = false;
+        DropDetailEdits();
         Reload();
         StatusText.Text = "保存しました";
+        return true;
+    }
 
+    /// <summary>保存した内容を、設定に合わせて批評空間に反映する</summary>
+    private async void PushAfterSave(long gameId)
+    {
+        if (_db.Get(gameId) is not { } g) return;
         if (g.EgsId == null || g.PendingReview.Count == 0) return;
         if (PushOnSaveCheck.IsChecked != true)
         {
@@ -111,7 +123,7 @@ public partial class MainWindow
         }
         try
         {
-            await PushToEgsAsync(g.Id);
+            await PushToEgsAsync(gameId);
         }
         finally
         {
@@ -137,7 +149,7 @@ public partial class MainWindow
 
         g.PendingReview.Clear();
         _db.UpdateSyncState(g);
-        _detailDirty = false;
+        DropDetailEdits();
         Reload();
         StatusText.Text = $"未反映の変更を破棄しました：{g.Title}（「⇅ 批評空間と同期」で、批評空間の内容を取り込めます）";
     }
@@ -395,7 +407,7 @@ public partial class MainWindow
         }
         // 食い違いの確認（画面）が全部すんでから、まとめて1回で書き込む。起動設定など、同期と関係のない項目は書き換えない
         _db.UpdateFromSync(synced);
-        _detailDirty = false; // 同期中は詳細欄を編集できないので、読み直してよい
+        DropDetailEdits(); // 同期中は詳細欄を編集できないので、読み直してよい
         Reload();
         StatusText.Text = $"同期しました（プレイ済にした作品：{stats.Imported}件、中断にした作品：{stats.Dropped}件、得点を取り込んだ作品：{stats.ScoreImported}件）";
         ReportScoreMismatches(scoredBefore);

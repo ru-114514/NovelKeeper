@@ -62,7 +62,7 @@ public partial class MainWindow
 
     /// <summary>基準を保存すると詳細欄を読み直すので、未保存の変更があれば破棄してよいか聞く</summary>
     private bool ConfirmDiscardDetailForCriteria() =>
-        !(_detailDirty && ScoreItemSettings.Enabled) ||
+        !(DetailDirty && ScoreItemSettings.Enabled) ||
         MessageBox.Show(this, "詳細欄に、保存していない変更があります。\n基準を保存すると、その変更は破棄されます。続けますか？",
             "未保存の変更", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
@@ -74,7 +74,7 @@ public partial class MainWindow
             MessageBox.Show(this, "先に「評価基準を設定…」で、項目を設定して保存してください。", "任意評価基準");
             return false;
         }
-        if (_detailDirty &&
+        if (DetailDirty &&
             MessageBox.Show(this, "詳細欄に、保存していない変更があります。\n切り替えると、その変更は破棄されます。続けますか？",
                 "未保存の変更", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private void RefreshAfterScoreItemsChanged()
     {
-        _detailDirty = false;
+        DropDetailEdits();
         ShowDetail(Selected);
         GameGrid.Items.Refresh();
     }
@@ -243,8 +243,8 @@ public partial class MainWindow
         {
             if (_buildingScoreRows) return;
             _detailScoreTouched.Add(id);
-            if (!_loadingDetail) _detailDirty = true;
             UpdateDetailScoreTotal(showMissing: false);
+            if (!_loadingDetail) UpdateUnsavedMark();
         };
         ScoreItemRowsDetail.Children.Add(grid);
         ScoreItemRowsDetail.Children.Add(error);
@@ -283,8 +283,8 @@ public partial class MainWindow
         ScoreItemsNote.Visibility = Visibility.Collapsed;
         ScoreItemsClearButton.Visibility = Visibility.Collapsed;
         UpdateBaseButton();
-        if (!_loadingDetail) _detailDirty = true;
         UpdateDetailScoreTotal(showMissing: false);
+        if (!_loadingDetail) UpdateUnsavedMark();
     }
 
     private ScoreCheck ReadScoreCheck() =>
@@ -342,8 +342,8 @@ public partial class MainWindow
         foreach (var (id, point) in fill) _detailScoreBoxes[id].Text = point.ToString();
         _buildingScoreRows = false;
         foreach (var id in fill.Keys) _detailScoreTouched.Add(id);
-        _detailDirty = true;
         UpdateDetailScoreTotal(showMissing: false);
+        UpdateUnsavedMark();
         StatusText.Text = $"{fill.Count} 項目に基準点を入れました。必要なら手動で直して、保存してください";
     }
 
@@ -353,11 +353,11 @@ public partial class MainWindow
         foreach (var box in _detailScoreBoxes.Values) box.Text = "";
         _buildingScoreRows = false;
         foreach (var id in _detailScoreBoxes.Keys) _detailScoreTouched.Add(id);
-        _detailDirty = true;
         ScoreItemsNote.Visibility = Visibility.Collapsed;
         ScoreItemsClearButton.Visibility = Visibility.Collapsed;
         UpdateDetailScoreTotal(showMissing: false);
         ScoreBox.IsReadOnly = false; // 得点欄に直接入力する状態に戻す（得点はそのまま）
+        UpdateUnsavedMark();
     }
 
     /// <summary>

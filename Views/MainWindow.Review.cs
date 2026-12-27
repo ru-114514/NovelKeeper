@@ -18,7 +18,6 @@ public partial class MainWindow
     private bool _reviewBoxesReady;
 
     // ---- 詳細欄の編集中の状態 ----
-    private bool _detailDirty;    // 詳細欄に、まだ保存していない変更がある
     private long? _detailGameId;  // 詳細欄に表示している作品
     private bool _detailLocked;   // 同期・取り込みの間は、詳細欄を編集できないようにする
     private bool _egsBusy;        // 批評空間と通信中（同期・取り込み・反映）
@@ -34,12 +33,12 @@ public partial class MainWindow
             if (!quiet) MessageBox.Show("批評空間と通信中です。終わるまでお待ちください。", "NovelKeeper");
             return false;
         }
-        if (lockDetail && _detailDirty)
+        if (lockDetail && DetailDirty)
         {
             var ans = MessageBox.Show("詳細欄に、保存していない変更があります。\n変更を破棄して続けますか？\n（［いいえ］で中止して、先に保存できます）",
                 "未保存の変更", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (ans != MessageBoxResult.Yes) return false;
-            _detailDirty = false;
+            DropDetailEdits();
             ShowDetail(Selected);
         }
         _egsBusy = true;
@@ -61,10 +60,10 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>詳細欄の入力欄が変わったら「未保存の変更あり」にする</summary>
-    private void HookDetailDirty()
+    /// <summary>詳細欄の入力欄が変わったら、「未保存の変更があります」の表示を合わせる</summary>
+    private void HookDetailEdited()
     {
-        void Mark() { if (!_loadingDetail) _detailDirty = true; }
+        void Mark() { if (!_loadingDetail) UpdateUnsavedMark(); }
         foreach (var box in new[] { ScoreBox, TotalPlayTimeBox, FunTimeBox, BeforeScoreBox, PriceBox, PlatformMemoBox, HitokotoBox, MemoBox })
             box.TextChanged += (_, _) => Mark();
         foreach (var check in new[] { PlayedCheck, PossessionCheck, SageCheck, NetabareCheck, ExcludeClearCheck })
@@ -112,7 +111,7 @@ public partial class MainWindow
     {
         if (_reviewBoxesReady) return;
         _reviewBoxesReady = true;
-        HookDetailDirty();
+        HookDetailEdited();
         foreach (var (v, label) in Review.OkazuOptions) OkazuBox.Items.Add(new ComboBoxItem { Content = label, Tag = v });
         foreach (var (v, label) in Review.PurchaseWillOptions) PurchaseWillBox.Items.Add(new ComboBoxItem { Content = label, Tag = v });
         foreach (var (v, label) in Review.PlatformOptions) PlatformBox.Items.Add(new ComboBoxItem { Content = label, Tag = v });
@@ -135,31 +134,35 @@ public partial class MainWindow
         box.SelectedItem = item ?? box.Items.OfType<ComboBoxItem>().FirstOrDefault();
     }
 
-    /// <summary>作品の内容を、詳細欄の各項目に表示する</summary>
-    private void ShowReview(Game? g)
+    /// <summary>作品の内容を、詳細欄の各項目に表示する。edited（手で変えて、まだ保存していない欄のまとまり）は書き換えない</summary>
+    private void ShowReview(Game? g, IReadOnlySet<string> edited)
     {
         InitReviewBoxes();
         var r = g?.Review ?? new Review();
-        PossessionCheck.IsChecked = (g?.Review.Possession ?? g?.EgsPossession) == true;
         UnreleasedBadge.Visibility = g?.IsUnreleased == true ? Visibility.Visible : Visibility.Collapsed;
         UpdateAdminBadge(g);
-        StartDatePicker.SelectedDate = r.StartDate;
-        TotalPlayTimeBox.Text = r.TotalPlayTime?.ToString() ?? "";
-        FunTimeBox.Text = r.FunTime?.ToString() ?? "";
-        SelectByTag(OkazuBox, r.Okazu);
-        SelectByTag(PurchaseWillBox, r.PurchaseWill ?? "");
-        BeforeScoreBox.Text = r.BeforeScore?.ToString() ?? "";
-        PriceBox.Text = g?.PriceText ?? "";
-        RegisteredPicker.SelectedDate = g?.EgsRegistered;
-        SelectByTag(PlatformBox, r.Platform);
-        SelectByTag(OperationBox, r.Operation);
-        PlatformMemoBox.Text = r.PlatformMemo;
-        HitokotoBox.Text = r.Hitokoto;
-        SageCheck.IsChecked = r.Sage;
-        MemoBox.Text = r.Memo;
-        NetabareCheck.IsChecked = r.Netabare;
-        ExcludeClearCheck.IsChecked = r.ExcludeFromClearCount;
-        ShowScoreItems(g);
+
+        // まとまりの名前は ReadDetailValues と同じ
+        void Show(string field, Action show) { if (!edited.Contains(field)) show(); }
+        Show("possession", () => PossessionCheck.IsChecked = (g?.Review.Possession ?? g?.EgsPossession) == true);
+        Show("start", () => StartDatePicker.SelectedDate = r.StartDate);
+        Show("total", () => TotalPlayTimeBox.Text = r.TotalPlayTime?.ToString() ?? "");
+        Show("fun", () => FunTimeBox.Text = r.FunTime?.ToString() ?? "");
+        Show("okazu", () => SelectByTag(OkazuBox, r.Okazu));
+        Show("purchaseWill", () => SelectByTag(PurchaseWillBox, r.PurchaseWill ?? ""));
+        Show("beforeScore", () => BeforeScoreBox.Text = r.BeforeScore?.ToString() ?? "");
+        Show("price", () => PriceBox.Text = g?.PriceText ?? "");
+        Show("registered", () => RegisteredPicker.SelectedDate = g?.EgsRegistered);
+        Show("platform", () =>
+        {
+            SelectByTag(PlatformBox, r.Platform);
+            SelectByTag(OperationBox, r.Operation);
+            PlatformMemoBox.Text = r.PlatformMemo;
+        });
+        Show("hitokoto", () => { HitokotoBox.Text = r.Hitokoto; SageCheck.IsChecked = r.Sage; });
+        Show("memo", () => { MemoBox.Text = r.Memo; NetabareCheck.IsChecked = r.Netabare; });
+        Show("exclude", () => ExcludeClearCheck.IsChecked = r.ExcludeFromClearCount);
+        Show("score", () => { ScoreBox.Text = g?.MyScore?.ToString() ?? ""; ShowScoreItems(g); });
     }
 
     /// <summary>詳細欄の各項目を読み取る。入力が正しくなければ、メッセージを出して null を返す</summary>
@@ -222,7 +225,7 @@ public partial class MainWindow
         }
 
         // 補正のあと一覧を読み直すと、詳細欄の編集中の内容が消えるので、先に確かめる
-        if (_detailDirty &&
+        if (DetailDirty &&
             MessageBox.Show(this, "詳細欄に、保存していない変更があります。\n補正を開くと、その変更は破棄されます。続けますか？\n（［いいえ］で中止して、先に保存できます）",
                 "未保存の変更", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
@@ -231,7 +234,7 @@ public partial class MainWindow
         dlg.ShowDialog();
         if (!dlg.Changed) return;
 
-        _detailDirty = false;
+        DropDetailEdits();
         Reload(); // 合計時間や「初回起動日」が変わる
         if (ReferenceEquals(MainTabs.SelectedItem, SummaryTab)) SummaryView.RefreshSummary();
         StatusText.Text = $"プレイ時間の記録を補正しました：{g.Title}";

@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         _tray.SettingsRequested += () => { ShowFromTray(); OpenSettings(); };
         _tray.ExitRequested += ExitApp;
         Closing += MainWindow_Closing;
+        Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
         Closed += (_, _) =>
         {
             _tracker.Dispose();
@@ -177,7 +178,6 @@ public partial class MainWindow : Window
 
     private void Reload()
     {
-        var selectedId = Selected?.Id;
         Game.BacklogExcludedIds = _cfg.BacklogExcludedIds.ToHashSet();
         Game.PriorityIds = _cfg.PostLayout.PriorityIds();
         var every = _db.GetAll();
@@ -199,11 +199,25 @@ public partial class MainWindow : Window
             _ => all,
         };
         var items = list.ToList();
-        GameGrid.ItemsSource = items;
-        _tracker?.InvalidateGames(); // 作品の情報が変わったかもしれないので、計測側にも読み直してもらう
-        ApplySort();
-        GameGrid.SelectedItem = items.FirstOrDefault(g => g.Id == selectedId);
-        if (GameGrid.SelectedItem == null) ShowDetail(null);
+
+        // 編集中（未保存）の作品は、絞り込みに合わなくても一覧に残す
+        var editing = every.FirstOrDefault(g => g.Id == _detailGameId);
+        var keep = DetailEditRules.Decide(DetailTrigger.Reload, DetailDirty, gameExists: editing != null) == DetailAction.KeepEdits;
+        if (keep && !items.Contains(editing!)) items.Add(editing!);
+        var selectedId = keep ? _detailGameId : Selected?.Id;
+
+        // 一覧を入れ替えると選択がいったん外れるので、その間は詳細欄を変えない（入力中の内容を消さないため）
+        var before = _suppressSelection;
+        _suppressSelection = true;
+        try
+        {
+            GameGrid.ItemsSource = items;
+            _tracker?.InvalidateGames(); // 作品の情報が変わったかもしれないので、計測側にも読み直してもらう
+            ApplySort();
+            GameGrid.SelectedItem = items.FirstOrDefault(g => g.Id == selectedId);
+        }
+        finally { _suppressSelection = before; }
+        ShowDetail(Selected);
     }
 
     // ================================================================
@@ -276,13 +290,12 @@ public partial class MainWindow : Window
         if (_db != null) Reload();
     }
 
-    private void GameGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowDetail(Selected);
-
     private void ShowDetail(Game? g)
     {
-        // 同じ作品を編集中（未保存）なら、入力欄は書き換えない（一覧の読み直しで、入力中の内容が消えないように）
-        var keepEdits = g != null && _detailDirty && _detailGameId == g.Id;
-        if (!keepEdits) _detailDirty = false;
+        // 同じ作品を編集中（未保存）なら、手で変えた欄は書き換えない（一覧の読み直しで、入力中の内容が消えないように）。
+        // 手で変えていない欄は新しい内容にする（ゲームの起動で変わった状態などを、次の保存で書き戻さないように）
+        var edited = g != null && _detailGameId == g.Id ? TouchedFields() : NoFields;
+        var shownBefore = _shownValues;
         _detailGameId = g?.Id;
 
         _loadingDetail = true;
@@ -290,11 +303,10 @@ public partial class MainWindow : Window
         DetailTitle.Text = g?.Title ?? "作品を選択してください";
         ShowDetailPriority(g);
         TargetGrid.ItemsSource = g?.Targets;
-        if (!keepEdits)
+        if (!edited.Contains("progress"))
         {
             PlayedCheck.IsChecked = g?.IsPlayed ?? false;
             ClearDatePicker.SelectedDate = g?.ClearDate;
-            ScoreBox.Text = g?.MyScore?.ToString() ?? "";
             StatusBox.SelectedIndex = g?.Status switch
             {
                 GameStatus.Playing => 1,
@@ -314,9 +326,13 @@ public partial class MainWindow : Window
                   ? "\n未反映の項目: " + string.Join("、", g.PendingReview.Select(PendingLabel))
                   : "");
         DiscardPendingButton.Visibility = g?.PendingReview.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (!keepEdits) ShowReview(g);
+        ShowReview(g, edited);
         _loadingDetail = false;
-        if (!keepEdits) ShowImage(g);
+        _shownValues = g == null ? null
+            : edited.Count == 0 ? ReadDetailValues()
+            : DetailEditRules.Rebase(shownBefore!, ReadDetailValues(), edited);
+        UpdateUnsavedMark();
+        if (edited.Count == 0) ShowImage(g);
     }
 
     // ================================================================
@@ -365,6 +381,12 @@ public partial class MainWindow : Window
         RememberMainBounds();
         if (_exiting || !_cfg.CloseToTray)
         {
+            if (!ConfirmLeaveDetail(_sessionEnding ? DetailTrigger.SessionEnding : DetailTrigger.ExitApp))
+            {
+                e.Cancel = true;
+                _exiting = false; // 「戻る」：終了をやめて、計測も続ける
+                return;
+            }
             _exiting = true; // 本当に閉じる（Closed で計測中の記録を保存する）
             _cfg.Save();     // 別ウィンドウの位置なども保存
             return;
@@ -427,6 +449,7 @@ public partial class MainWindow : Window
     {
         _exiting = true;
         Close();
+        if (!_exiting) return; // 未保存の確認で「戻る」が選ばれた
         Application.Current.Shutdown();
     }
 

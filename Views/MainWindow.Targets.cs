@@ -46,9 +46,8 @@ public partial class MainWindow
         var cell = FindParent<DataGridCell>(src);
         if (cell?.Column?.Header?.ToString() != "起動設定" || cell.DataContext is not Game g || g.IsLaunchUnset) return;
 
-        GameGrid.SelectedItem = g;
         e.Handled = true;
-        Launch();
+        if (TrySelectGame(g.Id)) Launch();
     }
 
     private static T? FindParent<T>(DependencyObject? d) where T : DependencyObject
@@ -60,8 +59,8 @@ public partial class MainWindow
     /// <summary>一覧の「起動設定」欄の ▼：起動するもの（収録作など）を選び替える</summary>
     private void RowTargetMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: Game g } button) return;
-        GameGrid.SelectedItem = g;
+        if (sender is not Button { DataContext: Game row } button) return;
+        if (!TrySelectGame(row.Id) || Selected is not { } g) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         foreach (var mi in TargetMenuItems(g)) menu.Items.Add(mi);
         if (menu.Items.Count == 0) return;

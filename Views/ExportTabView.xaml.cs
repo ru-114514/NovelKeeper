@@ -104,6 +104,7 @@ public partial class ExportTabView : UserControl
 
     private void BackupImport_Click(object sender, RoutedEventArgs e)
     {
+        if (!_host.ConfirmLeaveDetail()) return; // 詳細欄に保存していない変更があれば、先に聞く
         var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "NovelKeeper バックアップ (*.zip)|*.zip" };
         if (_exportDir != null && Directory.Exists(_exportDir)) dlg.InitialDirectory = _exportDir;
         if (dlg.ShowDialog(OwnerWindow) != true) return;

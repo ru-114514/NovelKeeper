@@ -54,6 +54,11 @@ internal interface IMainHost
     /// <summary>実行ファイルの自動検出の画面を開く（閉じたら一覧とゲーム起動設定タブを読み直す）</summary>
     void AutoDetect();
 
+    /// <summary>
+    /// バックアップから戻す前に、詳細欄の保存していない変更をどうするか聞く（保存／破棄／戻る）。続けてよければ true
+    /// </summary>
+    bool ConfirmLeaveDetail();
+
     /// <summary>アプリを終了する（常駐もやめる）</summary>
     void ExitApp();
 
