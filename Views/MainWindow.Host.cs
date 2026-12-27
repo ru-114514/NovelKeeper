@@ -34,6 +34,8 @@ public partial class MainWindow : ISettingsHost
 
     void IMainHost.AutoDetect() => AutoDetect();
 
+    string? IMainHost.ReplaceTargetFile(long gameId, long targetId, string file) => ReplaceTargetFile(gameId, targetId, file);
+
     void IMainHost.ExitApp() => ExitApp();
 
     bool IMainHost.IsExiting => _exiting;

@@ -54,6 +54,9 @@ internal interface IMainHost
     /// <summary>実行ファイルの自動検出の画面を開く（閉じたら一覧とゲーム起動設定タブを読み直す）</summary>
     void AutoDetect();
 
+    /// <summary>起動するものの1つを、別のファイルに差し替える（名前はそのまま）。できなければ、その理由を返す</summary>
+    string? ReplaceTargetFile(long gameId, long targetId, string file);
+
     /// <summary>
     /// バックアップから戻す前に、詳細欄の保存していない変更をどうするか聞く（保存／破棄／戻る）。続けてよければ true
     /// </summary>

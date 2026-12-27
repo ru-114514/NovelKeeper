@@ -95,4 +95,7 @@ public partial class LaunchTabView : UserControl
 
     /// <summary>「実行ファイルを自動検出…」：自動検出の画面を開く（閉じたら、メイン画面がこのタブを読み直す）</summary>
     private void AutoDetect_Click(object sender, RoutedEventArgs e) => _host.AutoDetect();
+
+    /// <summary>「起動設定を点検…」：開けない起動設定の一覧を開く</summary>
+    private void LaunchCheck_Click(object sender, RoutedEventArgs e) => new LaunchCheckWindow(_host).ShowDialog();
 }

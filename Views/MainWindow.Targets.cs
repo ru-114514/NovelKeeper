@@ -233,6 +233,27 @@ public partial class MainWindow
         StatusText.Text = $"{added.Count} 件を追加しました：{g.Title}";
     }
 
+    /// <summary>起動設定の点検から：起動するものの1つを、別のファイルに差し替える。できなければ、その理由を返す</summary>
+    private string? ReplaceTargetFile(long gameId, long targetId, string file)
+    {
+        if (_allGames.FirstOrDefault(x => x.Id == gameId) is not { } g || _db.GetTargets(gameId).FirstOrDefault(x => x.Id == targetId) is not { } t)
+            return "この起動設定は、すでに一覧から外されています。もう一度点検してください。";
+        var path = ShortcutResolver.Resolve(file);
+        if (string.IsNullOrWhiteSpace(path)) return "このショートカットの先が分かりませんでした。実行ファイルを直接選んでください。";
+        if (_db.GetTargets(gameId).Any(x => x.Id != targetId && string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase)))
+            return "このファイルは、同じ作品にすでに登録されています。";
+
+        var current = string.Equals(t.Path, g.ExePath, StringComparison.OrdinalIgnoreCase);
+        if (t.IsUrl != ShortcutResolver.IsUrl(path)) // ファイルと URL を入れ替えるときは、見張るプロセスも決め直す
+            t.MonitorProcess = ShortcutResolver.IsUrl(path) ? GameScanner.FindSteamMonitorProcess(path) : null;
+        t.Path = path;
+        _db.UpdateTarget(t);
+        if (current) SetCurrentTarget(g, t);
+        RefreshTargets(g);
+        StatusText.Text = $"起動するファイルを選び直しました：{g.Title}";
+        return null;
+    }
+
     /// <summary>名前・ファイル・監視の欄を書き換えたら保存する</summary>
     private void TargetGrid_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
     {
