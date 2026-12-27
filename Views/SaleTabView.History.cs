@@ -23,7 +23,7 @@ public partial class SaleTabView
         RefreshHistory();
     }
 
-    /// <summary>一覧を今の時刻で作り直し、一覧画面の「最安値」の札も合わせる</summary>
+    /// <summary>「検索した作品」を今の時刻で作り直し、一覧画面の「最安値」の札も合わせる</summary>
     private void RefreshHistory()
     {
         var now = DateTime.Now;
@@ -32,8 +32,11 @@ public partial class SaleTabView
         HistoryTitle.Text = $"検索した作品（{rows.Count} 件・セール中 {rows.Count(r => r.OnSale)} 件）";
         HistoryEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         HistoryGrid.Visibility = HistoryButtons.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _host.SetSaleLowest(SaleHistory.LowestNow(_history, now));
+        SyncLowest();
     }
+
+    /// <summary>一覧画面の「最安値」の札を、今の時刻に合わせる（開いたままの間に終わったセールの札を外す。通信しない）</summary>
+    internal void SyncLowest() => _host.SetSaleLowest(SaleHistory.LowestNow(_history, DateTime.Now));
 
     private void SaveHistory()
     {

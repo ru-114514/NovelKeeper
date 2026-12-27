@@ -61,7 +61,7 @@ public partial class MainWindow : ISettingsHost
     {
         var before = Game.SaleLowest;
         Game.SaleLowest = lowest;
-        foreach (var g in _allGames.Where(g => g.EgsId is int id && (before.ContainsKey(id) || lowest.ContainsKey(id)))) g.NotifyChanged();
+        foreach (var g in _allGames.Where(g => g.EgsId is int id && before.GetValueOrDefault(id) != lowest.GetValueOrDefault(id))) g.NotifyChanged();
     }
 
     void ISettingsHost.RefreshSaveSection() => ShowSaveSection(Selected);
