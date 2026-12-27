@@ -234,22 +234,58 @@
                                             MouseMove="DetailHeader_MouseMove"
                                             QueryContinueDrag="DetailHeader_QueryContinueDrag">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="✕" Click="HideDetail_Click" Cursor="Arrow"
-                                                    ToolTip="詳細欄を隠す（上部の「詳細欄を表示」ボタンで再表示）" Padding="8,0" />
-                                            <Button DockPanel.Dock="Right" x:Name="MoveDetailButton" Content="⤓ 下へ" Cursor="Arrow"
+                                            <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource IconFont}" Click="HideDetail_Click" Cursor="Arrow"
+                                                    AutomationProperties.Name="詳細欄を隠す" ToolTip="詳細欄を隠す（上部の「詳細欄を表示」ボタンで再表示）" Padding="8,0" />
+                                            <Button DockPanel.Dock="Right" x:Name="MoveDetailButton" Content="下へ" ContentTemplate="{StaticResource IconLabel}" Cursor="Arrow"
                                                     Click="ToggleDetailPosition_Click" Padding="8,0" />
-                                            <TextBlock Text="⠿ 作品の詳細" VerticalAlignment="Center" FontWeight="Bold" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE76F;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" Opacity="0.7" />
+                                                <TextBlock Text="作品の詳細" VerticalAlignment="Center" FontWeight="Bold" />
+                                            </StackPanel>
                                         </DockPanel>
                                     </Border>
 
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8">
+                                    <!-- 作品名と、起動・優先（いつも見える） -->
+                                    <Border x:Name="DetailTitleBar" DockPanel.Dock="Top" Padding="12,6,12,4" BorderThickness="0,0,0,1" BorderBrush="{StaticResource PanelLine}">
+                                        <!-- 幅があれば1行に並び、狭ければ作品名の下にボタンが並ぶ -->
+                                        <WrapPanel>
+                                            <TextBlock x:Name="DetailTitle" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="66"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,4"
+                                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                            <Button Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
+                                                    Style="{DynamicResource AccentButtonStyle}" Margin="0,2,4,2" ToolTip="この作品を起動します" />
+                                            <Button x:Name="DetailPriorityButton" Click="DetailPriority_Click" />
+                                        </WrapPanel>
+                                    </Border>
+
+                                    <!-- 保存（いつも見える） -->
+                                    <Border x:Name="DetailFooter" DockPanel.Dock="Bottom" Padding="12,6" BorderThickness="0,1,0,0"
+                                            BorderBrush="{StaticResource PanelLine}" Background="{StaticResource PanelHeader}">
+                                        <StackPanel>
+                                            <Button x:Name="DiscardPendingButton" Content="未反映の変更を破棄" Click="DiscardPending_Click" HorizontalAlignment="Left"
+                                                    Visibility="Collapsed" Margin="0,0,0,4"
+                                                    ToolTip="ツールで変更して、まだ批評空間に反映していない内容を捨てます。次の同期で、批評空間の内容を取り込みます" />
+                                            <DockPanel>
+                                                <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="保存" Tag="&#xE74E;" ContentTemplate="{StaticResource IconLabel}"
+                                                        Click="Save_Click" FontWeight="Bold" MinWidth="80" VerticalAlignment="Center" />
+                                                <WrapPanel VerticalAlignment="Center">
+                                                    <CheckBox x:Name="PushOnSaveCheck" IsChecked="True" Margin="0,0,12,0" AutomationProperties.Name="保存時に批評空間へ反映する">
+                                                        <TextBlock Text="保存時に批評空間へ反映する" TextWrapping="Wrap" />
+                                                    </CheckBox>
+                                                    <TextBlock x:Name="UnsavedText" Text="● 未保存の変更があります" FontWeight="Bold" VerticalAlignment="Center" Visibility="Collapsed" />
+                                                </WrapPanel>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Grid>
+                                    <TextBlock x:Name="DetailEmptyText" Text="作品を選んでください" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8">
                                         <!-- 右に置くと縦1列、下に置くと横に並ぶ（幅に合わせて折り返す） -->
                                         <WrapPanel x:Name="DetailPanel" IsEnabled="False" Orientation="Horizontal">
 
-                                            <!-- ① 作品と起動するもの（収録作ごとに、いくつでも登録できる） -->
+                                            <!-- ① 作品の情報 -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
-                                                <TextBlock x:Name="DetailTitle" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,6" />
-                                                <Button x:Name="DetailPriorityButton" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed" Click="DetailPriority_Click" />
                                                 <!-- 作品の画像（批評空間の作品情報から取得して、PCに保存しておく） -->
                                                 <!-- 画像ファイルをここにドラッグ＆ドロップすると、この作品の画像に差し替える（枠は詳細欄の幅に合わせる） -->
                                                 <Border x:Name="DetailImageBox" Margin="0,0,0,8" MinHeight="80" CornerRadius="4" Padding="4"
@@ -265,35 +301,16 @@
                                                                    Visibility="Collapsed" />
                                                     </Grid>
                                                 </Border>
-                                                <!-- 管理者権限で起動する作品のときだけ表示（一覧の紫と同じ） -->
-                                                <Border x:Name="AdminBadge" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="8,1"
-                                                        CornerRadius="3" BorderThickness="1" BorderBrush="#9B59D0" Background="#339B59D0"
+                                                <TextBlock x:Name="DetailSummary" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,6" />
+                                                <!-- 管理者権限で起動する作品のときだけ表示（一覧の盾の印と同じ） -->
+                                                <Border x:Name="AdminBadge" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="8,2"
+                                                        CornerRadius="3" BorderThickness="1" BorderBrush="{StaticResource PanelLine}" Background="{StaticResource PanelHeader}"
                                                         ToolTip="この作品は管理者権限で起動します（Windows の確認画面が出ます）。変えるときは、一覧の「起動設定」欄を右クリックします">
-                                                    <TextBlock Text="🛡 管理者権限で起動します" FontSize="12" FontWeight="Bold" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                        <TextBlock Text="管理者権限で起動します" FontSize="12" />
+                                                    </StackPanel>
                                                 </Border>
-                                                <TextBlock Text="起動ファイル設定" />
-                                                <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄はダブルクリックで編集。"
-                                                           TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,2" />
-                                                <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                                                          HeadersVisibility="Column" SelectionMode="Single" Height="150" Margin="0,2,0,4"
-                                                          AllowDrop="True" PreviewDragOver="TargetGrid_PreviewDragOver" PreviewDrop="TargetGrid_PreviewDrop"
-                                                          CellEditEnding="TargetGrid_CellEditEnding"
-                                                          HorizontalScrollBarVisibility="Auto">
-                                                    <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="" Binding="{Binding CurrentMark}" IsReadOnly="True" Width="24" />
-                                                        <DataGridTextColumn Header="名前" Binding="{Binding Label, UpdateSourceTrigger=LostFocus}" Width="100" />
-                                                        <DataGridTextColumn Header="ファイル" Binding="{Binding Path, UpdateSourceTrigger=LostFocus}" Width="220" />
-                                                        <DataGridTextColumn Header="監視" Binding="{Binding MonitorProcess, UpdateSourceTrigger=LostFocus}" Width="90" />
-                                                    </DataGrid.Columns>
-                                                </DataGrid>
-                                                <WrapPanel>
-                                                    <Button Content="▶ これを使う" Click="UseTarget_Click" FontWeight="Bold"
-                                                            ToolTip="選んだものを、一覧の「起動設定」と「▶ 起動」で使うようにします" />
-                                                    <Button Content="＋ 追加…" Click="AddTargetFiles_Click" ToolTip="ファイルを選んで追加します（複数選択できます）" />
-                                                    <Button Content="↑" Click="MoveTargetUp_Click" ToolTip="上へ" />
-                                                    <Button Content="↓" Click="MoveTargetDown_Click" ToolTip="下へ" />
-                                                    <Button Content="削除" Click="DeleteTarget_Click" />
-                                                </WrapPanel>
                                             </StackPanel>
 
                                             <!-- ② 記録（批評空間の得点登録フォームの項目） -->
@@ -301,9 +318,9 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                                     <TextBlock Text="記録" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
                                                     <Border x:Name="UnreleasedBadge" Visibility="Collapsed" Margin="10,0,0,0" Padding="8,1" CornerRadius="3"
-                                                            Background="#F2A33A" VerticalAlignment="Center"
+                                                            Background="{StaticResource UnreleasedBadgeFill}" VerticalAlignment="Center"
                                                             ToolTip="発売日がまだ先の作品です">
-                                                        <TextBlock Text="発売前の作品" FontSize="12" FontWeight="Bold" Foreground="#2B1B00" />
+                                                        <TextBlock Text="発売前の作品" FontSize="12" FontWeight="Bold" Foreground="{StaticResource UnreleasedBadgeText}" />
                                                     </Border>
                                                 </StackPanel>
                                                 <WrapPanel>
@@ -327,7 +344,7 @@
                                                     <DockPanel>
                                                         <Button DockPanel.Dock="Right" Content="基準を編集…" Click="ScoreCriteria_Click" Padding="10,2"
                                                                 ToolTip="評価基準（最大3つ）を設定します。項目ごとの採点のオン・オフもここで切り替えられます" />
-                                                        <TextBlock Text="項目ごとの採点（合計が自分の得点になります）" Opacity="0.8" VerticalAlignment="Center" />
+                                                        <TextBlock Text="項目ごとの採点（合計が自分の得点になります）" Opacity="0.8" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                     </DockPanel>
                                                     <DockPanel x:Name="ScoreTemplateRow" Margin="0,4,0,0">
                                                         <TextBlock Text="基準　" VerticalAlignment="Center" />
@@ -414,26 +431,54 @@
                                                 </Expander>
                                             </StackPanel>
 
-                                            <!-- ③ 保存と操作 -->
+                                            <!-- ③ 起動ファイル設定と、その他の操作（開閉できる） -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
-                                                <CheckBox x:Name="PushOnSaveCheck" Content="保存時に批評空間へ反映する" IsChecked="True" Margin="0,0,0,8" />
-                                                <TextBlock x:Name="UnsavedText" Text="未保存の変更があります" Margin="2,0,0,4" Visibility="Collapsed" />
-                                                <Button Content="保存" Click="Save_Click" FontWeight="Bold" HorizontalAlignment="Stretch" />
-                                                <TextBlock x:Name="DetailInfo" Margin="0,12,0,8" TextWrapping="Wrap" Opacity="0.7" />
-                                                <Button x:Name="DiscardPendingButton" Content="未反映の変更を破棄" Click="DiscardPending_Click" HorizontalAlignment="Stretch"
-                                                        Visibility="Collapsed"
-                                                        ToolTip="ツールで変更して、まだ批評空間に反映していない内容を捨てます。次の同期で、批評空間の内容を取り込みます" />
-                                                <Button Content="批評空間の作品ページを開く" Click="OpenEgsPage_Click" HorizontalAlignment="Stretch" />
-                                                <Button Content="画像を取り直す" Click="ReloadImage_Click" HorizontalAlignment="Stretch"
-                                                        ToolTip="保存してある作品の画像を消して、もう一度取得します" />
-                                                <Button Content="画像を選んで差し替える…" Click="ChooseImage_Click" HorizontalAlignment="Stretch"
-                                                        ToolTip="お持ちの画像ファイルを、この作品の画像にします（画像の表示がオフでも使えます）" />
-                                                <Button Content="差し替えた画像をやめる" Click="ClearCustomImage_Click" HorizontalAlignment="Stretch"
-                                                        ToolTip="差し替えた画像をやめて、取得した画像に戻します" />
-                                                <Button Content="一覧から削除" Click="Delete_Click" HorizontalAlignment="Stretch" Margin="2,16,2,2" />
+                                                <!-- 起動するもの（収録作ごとに、いくつでも登録できる）。閉じていても、ここにドロップして追加できる -->
+                                                <Expander x:Name="ExpTargets" Tag="targets" Header="起動ファイル設定"
+                                                          AllowDrop="True" PreviewDragOver="TargetGrid_PreviewDragOver" PreviewDrop="TargetGrid_PreviewDrop"
+                                                          Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
+                                                    <StackPanel Margin="4,4,0,0">
+                                                        <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄はダブルクリックで編集。"
+                                                                   TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,2" />
+                                                        <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                                                  HeadersVisibility="Column" SelectionMode="Single" Height="150" Margin="0,2,0,4"
+                                                                  CellEditEnding="TargetGrid_CellEditEnding"
+                                                                  HorizontalScrollBarVisibility="Auto">
+                                                            <DataGrid.Columns>
+                                                                <DataGridTextColumn Header="" Binding="{Binding CurrentMark}" IsReadOnly="True" Width="24" />
+                                                                <DataGridTextColumn Header="名前" Binding="{Binding Label, UpdateSourceTrigger=LostFocus}" Width="100" />
+                                                                <DataGridTextColumn Header="ファイル" Binding="{Binding Path, UpdateSourceTrigger=LostFocus}" Width="220" />
+                                                                <DataGridTextColumn Header="監視" Binding="{Binding MonitorProcess, UpdateSourceTrigger=LostFocus}" Width="90" />
+                                                            </DataGrid.Columns>
+                                                        </DataGrid>
+                                                        <WrapPanel>
+                                                            <Button Content="これを使う" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="UseTarget_Click" FontWeight="Bold"
+                                                                    ToolTip="選んだものを、一覧の「起動設定」と「起動」で使うようにします" />
+                                                            <Button Content="追加…" Tag="&#xE710;" ContentTemplate="{StaticResource IconLabel}" Click="AddTargetFiles_Click" ToolTip="ファイルを選んで追加します（複数選択できます）" />
+                                                            <Button Content="↑" Click="MoveTargetUp_Click" ToolTip="上へ" />
+                                                            <Button Content="↓" Click="MoveTargetDown_Click" ToolTip="下へ" />
+                                                            <Button Content="削除" Click="DeleteTarget_Click" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Expander>
+                                                <Expander x:Name="ExpOthers" Tag="others" Header="その他の操作" Margin="0,8,0,0"
+                                                          Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
+                                                    <StackPanel Margin="4,4,0,0">
+                                                        <TextBlock x:Name="DetailInfo" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.7" />
+                                                        <Button Content="批評空間の作品ページを開く" Click="OpenEgsPage_Click" HorizontalAlignment="Stretch" />
+                                                        <Button Content="画像を取り直す" Click="ReloadImage_Click" HorizontalAlignment="Stretch"
+                                                                ToolTip="保存してある作品の画像を消して、もう一度取得します" />
+                                                        <Button Content="画像を選んで差し替える…" Click="ChooseImage_Click" HorizontalAlignment="Stretch"
+                                                                ToolTip="お持ちの画像ファイルを、この作品の画像にします（画像の表示がオフでも使えます）" />
+                                                        <Button Content="差し替えた画像をやめる" Click="ClearCustomImage_Click" HorizontalAlignment="Stretch"
+                                                                ToolTip="差し替えた画像をやめて、取得した画像に戻します" />
+                                                        <Button Content="一覧から削除" Click="Delete_Click" HorizontalAlignment="Stretch" Margin="2,16,2,2" />
+                                                    </StackPanel>
+                                                </Expander>
                                             </StackPanel>
                                         </WrapPanel>
                                     </ScrollViewer>
+                                    </Grid>
                                 </DockPanel>
                             </Border>
                         </Grid>

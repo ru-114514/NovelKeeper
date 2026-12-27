@@ -45,7 +45,7 @@ public partial class MainWindow
         if (lockDetail)
         {
             _detailLocked = true;
-            DetailPanel.IsEnabled = false;
+            UpdateDetailEnabled();
         }
         return true;
     }
@@ -56,7 +56,7 @@ public partial class MainWindow
         if (_detailLocked)
         {
             _detailLocked = false;
-            DetailPanel.IsEnabled = Selected != null;
+            UpdateDetailEnabled();
         }
     }
 
@@ -118,7 +118,7 @@ public partial class MainWindow
         foreach (var (v, label) in Review.OperationOptions) OperationBox.Items.Add(new ComboBoxItem { Content = label, Tag = v });
 
         // 開いているグループを復元する
-        foreach (var exp in new[] { ExpPlay, ExpPlatform, ExpReview })
+        foreach (var exp in new[] { ExpPlay, ExpPlatform, ExpReview, ExpTargets, ExpOthers })
             exp.IsExpanded = _cfg.ExpandedSections.Contains((string)exp.Tag);
     }
 
@@ -263,7 +263,7 @@ public partial class MainWindow
 
     private void DetailExpander_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_reviewBoxesReady || sender is not Expander { Tag: string key } exp) return;
+        if (!_reviewBoxesReady || _autoExpanding || sender is not Expander { Tag: string key } exp) return;
         _cfg.ExpandedSections.Remove(key);
         if (exp.IsExpanded) _cfg.ExpandedSections.Add(key);
         _cfg.Save();

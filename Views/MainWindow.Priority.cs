@@ -58,7 +58,6 @@ public partial class MainWindow
     /// <summary>詳細欄のボタンの文字を、選んでいる作品に合わせる</summary>
     private void ShowDetailPriority(Game? g)
     {
-        DetailPriorityButton.Visibility = g == null ? Visibility.Collapsed : Visibility.Visible;
         DetailPriorityButton.Content = g?.IsPriority == true ? "★優先をやめる" : "★優先にする";
         DetailPriorityButton.ToolTip = g?.IsPriority == true
             ? "投稿設定の「今後優先したい作品」パネルから外します"

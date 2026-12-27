@@ -11,6 +11,8 @@
     <!-- 発売前（橙）・購入前（青）の行 -->
     <SolidColorBrush x:Key="UnreleasedRow" Color="#2AF2A33A" />
     <SolidColorBrush x:Key="BeforePurchaseRow" Color="#2A4A8FE2" />
+    <SolidColorBrush x:Key="UnreleasedBadgeFill" Color="#F2A33A" />
+    <SolidColorBrush x:Key="UnreleasedBadgeText" Color="#2B1B00" />
     <!-- 選んでいる行（強調色の薄い青。詳細欄に入力している間も同じ色） -->
     <SolidColorBrush x:Key="SelectedRow" Color="#804C8DFF" />
     <!-- 詳細欄の枠と見出し -->

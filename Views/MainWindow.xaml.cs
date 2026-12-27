@@ -267,11 +267,11 @@ public partial class MainWindow : Window
         // 手で変えていない欄は新しい内容にする（ゲームの起動で変わった状態などを、次の保存で書き戻さないように）
         var edited = g != null && _detailGameId == g.Id ? TouchedFields() : NoFields;
         var shownBefore = _shownValues;
+        var changed = _detailGameId != g?.Id;
         _detailGameId = g?.Id;
 
         _loadingDetail = true;
-        DetailPanel.IsEnabled = g != null && !_detailLocked;
-        DetailTitle.Text = g?.Title ?? "作品を選択してください";
+        DetailTitle.Text = g?.Title ?? "";
         ShowDetailPriority(g);
         TargetGrid.ItemsSource = g?.Targets;
         if (!edited.Contains("progress"))
@@ -286,16 +286,19 @@ public partial class MainWindow : Window
             };
             StatusBox.IsEnabled = !(g?.IsPlayed ?? false);
         }
+        DetailSummary.Text = g == null
+            ? ""
+            : $"{g.Brand}\n発売日 {(string.IsNullOrEmpty(g.SellDay) ? "-" : g.SellDay)}　／　中央値 {g.Median?.ToString() ?? "-"}\n" +
+              $"プレイ時間 {(g.TotalSeconds == 0 ? "-" : g.PlayTimeText)}" +
+              (g.PendingReview.Count > 0
+                  ? "\n未反映の項目: " + string.Join("、", g.PendingReview.Select(PendingLabel))
+                  : "");
         DetailInfo.Text = g == null
             ? ""
             : $"批評空間ID: {g.EgsId?.ToString() ?? "なし"}\n" +
               $"批評空間側: {g.EgsText}\n" +
               $"批評空間の得点: {g.EgsScore?.ToString() ?? "-"}\n" +
-              $"最終同期: {g.EgsSyncedAt?.ToString("yyyy/MM/dd HH:mm") ?? "-"}\n" +
-              $"合計プレイ時間: {(g.TotalSeconds == 0 ? "-" : g.PlayTimeText)}" +
-              (g.PendingReview.Count > 0
-                  ? "\n未反映の項目: " + string.Join("、", g.PendingReview.Select(PendingLabel))
-                  : "");
+              $"最終同期: {g.EgsSyncedAt?.ToString("yyyy/MM/dd HH:mm") ?? "-"}";
         DiscardPendingButton.Visibility = g?.PendingReview.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowReview(g, edited);
         _loadingDetail = false;
@@ -303,6 +306,8 @@ public partial class MainWindow : Window
             : edited.Count == 0 ? ReadDetailValues()
             : DetailEditRules.Rebase(shownBefore!, ReadDetailValues(), edited);
         UpdateUnsavedMark();
+        UpdateDetailEnabled();
+        if (changed) ShowTargetsSection(g);
         if (edited.Count == 0) ShowImage(g);
     }
 

@@ -35,7 +35,7 @@ public partial class MainWindow
         // 詳細欄の1行の入力欄：Enter で「保存」
         if (focused is TextBox { AcceptsReturn: false } tb && DetailBoxes().Contains(tb))
         {
-            if (!DetailPanel.IsEnabled || Selected == null) return;
+            if (!SaveButton.IsEnabled) return; // 同期・取り込みの間
             e.Handled = true;
             Save_Click(this, new RoutedEventArgs());
             return;

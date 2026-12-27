@@ -34,6 +34,30 @@ public partial class MainWindow
         UnsavedText.Visibility = DetailDirty ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
+    /// 詳細欄の出し方と、編集できるかを合わせる。作品を選んでいないときは案内だけを出し、
+    /// 同期・取り込みの間（_detailLocked）は、見出しの優先や下の「保存」も含めて使えないようにする
+    /// </summary>
+    private void UpdateDetailEnabled()
+    {
+        var shown = _detailGameId != null;
+        foreach (var part in new FrameworkElement[] { DetailTitleBar, DetailScroll, DetailFooter })
+            part.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        DetailEmptyText.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var part in new UIElement[] { DetailPanel, DetailPriorityButton, PushOnSaveCheck, SaveButton, DiscardPendingButton })
+            part.IsEnabled = shown && !_detailLocked;
+    }
+
+    private bool _autoExpanding; // 「起動ファイル設定」を、作品に合わせて開閉している間（開閉を覚えない）
+
+    /// <summary>「起動ファイル設定」：起動設定がない作品では開いて出す。ある作品では、覚えている開閉に戻す</summary>
+    private void ShowTargetsSection(Game? g)
+    {
+        _autoExpanding = true;
+        try { ExpTargets.IsExpanded = g?.IsLaunchUnset == true || _cfg.ExpandedSections.Contains((string)ExpTargets.Tag); }
+        finally { _autoExpanding = false; }
+    }
+
+    /// <summary>
     /// 詳細欄の今の内容を、欄のまとまりごとに読み取る。
     /// 食い違うと困るもの（プレイ済と状態と終了日、得点と項目別の点数など）は、1つのまとまりにする
     /// </summary>

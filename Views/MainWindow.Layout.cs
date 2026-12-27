@@ -15,6 +15,7 @@ public partial class MainWindow
     // ================================================================
 
     private const string DetailDragFormat = "NovelKeeper.DetailPanel";
+    private const string IconDockRight = "\uE90D", IconDockBottom = "\uE90E"; // 線のアイコン（IconFont）の番号
     private Point _detailDragStart;
     private bool _detailDragging;
 
@@ -62,7 +63,7 @@ public partial class MainWindow
         if (position == "Float")
         {
             DetailBorder.BorderThickness = new Thickness(0);
-            MoveDetailButton.Content = "⇥ 右に戻す";
+            (MoveDetailButton.Content, MoveDetailButton.Tag) = ("右に戻す", IconDockRight);
             if (visible && IsVisible) ShowFloatWindow();
             else _floatWindow?.Hide();
             return;
@@ -75,7 +76,7 @@ public partial class MainWindow
             // 下に横長：一覧 ／ 境目 ／ 詳細欄
             ContentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 120 });
             ContentGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            ContentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(_cfg.DetailHeight), MinHeight = 120 });
+            ContentGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(_cfg.DetailHeight), MinHeight = 260 });
             Grid.SetRow(DetailSplitter, 1);
             Grid.SetRow(DetailBorder, 2);
 
@@ -87,7 +88,7 @@ public partial class MainWindow
             DetailSplitter.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
             DetailSplitter.Cursor = Cursors.SizeNS;
             DetailBorder.BorderThickness = new Thickness(0, 1, 0, 0);
-            MoveDetailButton.Content = "⇥ 右へ";
+            (MoveDetailButton.Content, MoveDetailButton.Tag) = ("右へ", IconDockRight);
         }
         else
         {
@@ -106,7 +107,7 @@ public partial class MainWindow
             DetailSplitter.ResizeBehavior = GridResizeBehavior.PreviousAndNext;
             DetailSplitter.Cursor = Cursors.SizeWE;
             DetailBorder.BorderThickness = new Thickness(1, 0, 0, 0);
-            MoveDetailButton.Content = "⤓ 下へ";
+            (MoveDetailButton.Content, MoveDetailButton.Tag) = ("下へ", IconDockBottom);
         }
     }
 
