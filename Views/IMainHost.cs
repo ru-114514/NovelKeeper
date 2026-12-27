@@ -60,6 +60,9 @@ internal interface IMainHost
     /// <summary>起動するものの1つを、別のファイルに差し替える（名前はそのまま）。できなければ、その理由を返す</summary>
     string? ReplaceTargetFile(long gameId, long targetId, string file);
 
+    /// <summary>起動するものの1つを外す（作品とファイルは消さない）。できなければ、その理由を返す</summary>
+    string? DeleteTarget(long gameId, long targetId);
+
     /// <summary>
     /// バックアップから戻す前に、詳細欄の保存していない変更をどうするか聞く（保存／破棄／戻る）。続けてよければ true
     /// </summary>

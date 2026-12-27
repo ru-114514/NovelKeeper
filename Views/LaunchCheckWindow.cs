@@ -6,7 +6,7 @@ using NovelKeeper.Services;
 namespace NovelKeeper.Views;
 
 /// <summary>
-/// 「起動設定を点検…」：開けなくなった起動設定を並べ、その場でファイルを選び直せる。
+/// 「起動設定を点検…」：開けなくなった起動設定を並べ、その場で再設定（ファイルの選び直し）か、設定の削除ができる。
 /// 判定は LaunchCheck に任せる。点検だけでは何も書き換えない
 /// </summary>
 public sealed class LaunchCheckWindow : Window
@@ -52,7 +52,7 @@ public sealed class LaunchCheckWindow : Window
             var skipped = report.Unchecked == 0 ? "" : $"\nSteam などの URL と、ネットワーク上の場所の {report.Unchecked} 件は、点検の対象外です。";
             _summary.Text = (report.Broken.Count == 0
                 ? $"開けない起動設定はありませんでした（{report.Ok} 件を確認）。"
-                : $"{report.Broken.Count} 件が開けません（{report.Ok} 件は問題ありません）。ファイルを移したときは「選び直す…」で直せます。") + skipped;
+                : $"{report.Broken.Count} 件が開けません（{report.Ok} 件は問題ありません）。ファイルを移したときは「再設定…」、アンインストールしたときは「設定削除」を押してください（作品と記録は残ります）。") + skipped;
             foreach (var item in report.Broken) _list.Children.Add(Row(item));
         }
         catch (Exception ex)
@@ -75,8 +75,16 @@ public sealed class LaunchCheckWindow : Window
         var reason = new TextBlock { Text = item.Reason, FontSize = 12, Opacity = 0.8, TextWrapping = TextWrapping.Wrap };
         text.Children.Add(reason);
 
-        var pick = new Button { Content = "選び直す…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        System.Windows.Automation.AutomationProperties.SetName(pick, $"{item.Title} のファイルを選び直す");
+        var pick = new Button { Content = "再設定…", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(pick, $"{item.Title} の起動設定を再設定");
+        var remove = new Button { Content = "設定削除", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "この起動設定だけを削除します（作品・プレイ記録・ゲームのファイルは消しません）" };
+        System.Windows.Automation.AutomationProperties.SetName(remove, $"{item.Title} の起動設定を削除");
+        void Done(string message)
+        {
+            pick.IsEnabled = remove.IsEnabled = false;
+            reason.Text = message;
+        }
         pick.Click += (_, _) =>
         {
             var dlg = new OpenFileDialog
@@ -88,15 +96,24 @@ public sealed class LaunchCheckWindow : Window
             if (dlg.ShowDialog(this) != true) return;
             if (_host.ReplaceTargetFile(item.GameId, item.Target.Id, dlg.FileName) is string error)
             {
-                MessageBox.Show(this, error, "選び直せません", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, error, "再設定できません", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            pick.IsEnabled = false;
-            pick.Content = "直しました";
-            reason.Text = "新しいファイル：" + dlg.FileName;
+            Done("再設定しました：" + dlg.FileName);
+        };
+        remove.Click += (_, _) =>
+        {
+            // ドライブを外しているだけなら、まだ使う設定かもしれないので確かめる
+            if (item.Problem == LaunchProblem.NoDrive && MessageBox.Show(this, $"「{item.Title}」のドライブが見つかりません。外しているだけかもしれませんが、起動設定を削除しますか？", "起動設定の削除",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+            if (_host.DeleteTarget(item.GameId, item.Target.Id) is string error)
+                MessageBox.Show(this, error, "削除できません", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else Done("起動設定を削除しました");
         };
         var row = new DockPanel { Margin = new Thickness(0, 4, 8, 8) };
+        DockPanel.SetDock(remove, Dock.Right);
         DockPanel.SetDock(pick, Dock.Right);
+        row.Children.Add(remove); // 先に足したほうが右端
         row.Children.Add(pick);
         row.Children.Add(text);
         return row;

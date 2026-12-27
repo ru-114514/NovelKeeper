@@ -294,13 +294,24 @@ public partial class MainWindow
         if (MessageBox.Show($"「{t.Display}」を起動するものの一覧から外しますか？（ファイル自体は消えません）",
                 "確認", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
+        RemoveTarget(g, t);
+    }
+
+    /// <summary>起動設定の点検から：起動するものの1つを外す。できなければ、その理由を返す</summary>
+    private string? DeleteTarget(long gameId, long targetId)
+    {
+        if (_allGames.FirstOrDefault(x => x.Id == gameId) is not { } g || _db.GetTargets(gameId).FirstOrDefault(x => x.Id == targetId) is not { } t)
+            return "この起動設定は、すでに一覧から外されています。もう一度点検してください。";
+        RemoveTarget(g, t);
+        StatusText.Text = $"起動設定を削除しました：{g.Title}";
+        return null;
+    }
+
+    private void RemoveTarget(Game g, LaunchTarget t)
+    {
+        var current = string.Equals(t.Path, g.ExePath, StringComparison.OrdinalIgnoreCase);
         _db.DeleteTarget(t.Id);
-        if (t.IsCurrent)
-        {
-            // 今使うものを外したら、残りの先頭を使う（なければ未設定）
-            var next = g.Targets.FirstOrDefault(x => x.Id != t.Id);
-            SetCurrentTarget(g, next);
-        }
+        if (current) SetCurrentTarget(g, _db.GetTargets(g.Id).FirstOrDefault()); // 今使うものを外したら、残りの先頭を使う（なければ未設定）
         RefreshTargets(g);
     }
 

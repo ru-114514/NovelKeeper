@@ -35,6 +35,7 @@ public partial class MainWindow : ISettingsHost
     void IMainHost.AutoDetect() => AutoDetect();
 
     string? IMainHost.ReplaceTargetFile(long gameId, long targetId, string file) => ReplaceTargetFile(gameId, targetId, file);
+    string? IMainHost.DeleteTarget(long gameId, long targetId) => DeleteTarget(gameId, targetId);
 
     void IMainHost.ExitApp() => ExitApp();
 

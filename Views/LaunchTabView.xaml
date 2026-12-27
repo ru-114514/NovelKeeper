@@ -38,7 +38,7 @@
 
             <TextBlock Text="起動設定の点検" FontSize="16" FontWeight="Bold" Margin="0,24,0,6" />
             <TextBlock TextWrapping="Wrap" Opacity="0.7"
-                       Text="ゲームを移したり消したりして、開けなくなった起動設定を探します。見つかった作品は、その場でファイルを選び直せます。点検だけでは、設定は変わりません。" />
+                       Text="ゲームを移したり消したりして、開けなくなった起動設定を探します。見つかった作品は、その場で再設定か、設定の削除ができます。点検だけでは、設定は変わりません。" />
             <WrapPanel Margin="0,8,0,0">
                 <Button Content="起動設定を点検…" Click="LaunchCheck_Click" />
             </WrapPanel>
