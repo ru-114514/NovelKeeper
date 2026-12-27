@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using NovelKeeper.Models;
 using NovelKeeper.Services;
+using static NovelKeeper.Views.ViewHelpers;
 
 namespace NovelKeeper.Views;
 
@@ -29,7 +30,8 @@ public partial class MainWindow
         SearchPanel.Width = Math.Clamp(available * 0.22, 160, 320);
         SearchPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         LaunchButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        available -= LaunchButton.DesiredSize.Width + SearchPanel.DesiredSize.Width;
+        ViewSwitch.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        available -= LaunchButton.DesiredSize.Width + SearchPanel.DesiredSize.Width + ViewSwitch.DesiredSize.Width;
 
         var items = ToolItems.Children.OfType<FrameworkElement>().ToList();
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
@@ -267,6 +269,18 @@ public partial class MainWindow
         menu.Items.Add(new Separator());
     }
 
+    /// <summary>右クリックのメニューに、起動するものの選び替えと、管理者権限で起動する項目を足す</summary>
+    private void AddLaunchMenuItems(ContextMenu menu, Game g)
+    {
+        if (g.Targets.Count > 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "起動ファイル一覧", IsEnabled = false });
+            foreach (var mi in TargetMenuItems(g)) menu.Items.Add(mi);
+            menu.Items.Add(new Separator());
+        }
+        if (!g.IsLaunchUnset) AddAdminMenuItems(menu, g);
+    }
+
     /// <summary>一覧を右クリック：列の表示・非表示をその場で切り替える</summary>
     private void GameGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
@@ -283,13 +297,7 @@ public partial class MainWindow
                 e.Handled = true; // 未保存の確認で「戻る」が選ばれたので、メニューも出さない
                 return;
             }
-            if (g.Targets.Count > 0)
-            {
-                menu.Items.Add(new MenuItem { Header = "起動ファイル一覧", IsEnabled = false });
-                foreach (var mi in TargetMenuItems(g)) menu.Items.Add(mi);
-                menu.Items.Add(new Separator());
-            }
-            if (!g.IsLaunchUnset) AddAdminMenuItems(menu, g);
+            AddLaunchMenuItems(menu, g);
         }
 
         // 作品の行の上で右クリックしたら、優先の付け外しを出す

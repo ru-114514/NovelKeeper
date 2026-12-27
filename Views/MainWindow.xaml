@@ -21,6 +21,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="LaunchButton" Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
                                 Style="{DynamicResource AccentButtonStyle}" Margin="2" FontWeight="Bold" ToolTip="選んでいる作品を起動します" />
@@ -45,6 +46,13 @@
                         <!-- 入りきらないボタンはここから選ぶ（ほかのボタンと同じ文字の大きさ） -->
                         <Button x:Name="MoreButton" Grid.Column="3" Content="▼" Click="MoreButton_Click"
                                 ToolTip="入りきらない操作を表示します" Visibility="Collapsed" />
+                        <!-- 一覧の見せ方の切り替え（いつも見える。MainWindow.Package.cs） -->
+                        <StackPanel x:Name="ViewSwitch" Grid.Column="4" Orientation="Horizontal" Margin="6,0,0,0">
+                            <RadioButton x:Name="TableViewButton" Content="表" Style="{StaticResource FilterButton}" GroupName="ListView" IsChecked="True"
+                                         ToolTip="作品を表で並べます" />
+                            <RadioButton x:Name="PackageViewButton" Content="パッケージ" Style="{StaticResource FilterButton}" GroupName="ListView"
+                                         ToolTip="作品をパッケージの絵で並べます" />
+                        </StackPanel>
                     </Grid>
 
                     <!-- 2段目：件数つきの絞り込み（先頭の6つは MainWindow.Filter.cs で並べる）と、並び替え。入りきらなければ折り返す -->
@@ -78,6 +86,14 @@
                                            SmallChange="40" LargeChange="200" Minimum="0" Maximum="0"
                                            ValueChanged="ListHScroll_ValueChanged"
                                            ToolTip="左右に動かして、隠れている列を表示します（Shift＋マウスホイールでも動きます。Ctrl＋マウスホイールで拡大縮小）" />
+                                <!-- パッケージ表示のときだけ出す操作 -->
+                                <WrapPanel x:Name="PackageBar" DockPanel.Dock="Top" Margin="10,2,10,2" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,16,2">
+                                        <TextBlock Text="大きさ" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="CardSizeSlider" Width="140" VerticalAlignment="Center" SmallChange="10" LargeChange="20"
+                                                AutomationProperties.Name="カードの大きさ" ToolTip="カードの大きさを変えます（Ctrl＋マウスホイールでも変えられます。Ctrl＋0 で元に戻す）" />
+                                    </StackPanel>
+                                </WrapPanel>
                                 <!-- 作品一覧（「起動設定」欄のダブルクリックで起動） -->
                                 <Grid>
                                 <DataGrid x:Name="GameGrid" AutoGenerateColumns="False" IsReadOnly="True"
@@ -212,6 +228,8 @@
                                         </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                <!-- 同じ作品を、パッケージの絵で並べたもの -->
+                                <views:PackageView x:Name="PackageList" Visibility="Collapsed" />
                                 <!-- 検索・絞り込みに合う作品がないとき -->
                                 <StackPanel x:Name="ListEmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
                                     <TextBlock Text="見つかりません" HorizontalAlignment="Center" Margin="0,0,0,8" />

@@ -48,7 +48,12 @@ public partial class MainWindow : ISettingsHost
     void ISettingsHost.CleanupBeforePurchase() => CleanupBeforePurchase_Click(this, new RoutedEventArgs());
     void ISettingsHost.SetAppZoom(double zoom) => SetAppZoom(zoom);
     void ISettingsHost.ResetAllTabZooms() => ResetAllTabZooms();
-    void ISettingsHost.RefreshImage() => ShowImage(Selected);
+    void ISettingsHost.RefreshImage()
+    {
+        ShowImage(Selected);
+        ApplyShowImages(); // カードの絵も合わせる
+    }
+
     void ISettingsHost.ClearImages() => ClearImages();
     void ISettingsHost.OpenScoreCriteria() => ScoreCriteria_Click(this, new RoutedEventArgs());
     bool ISettingsHost.SetScoreItemsEnabled(bool on) => SetScoreItemsEnabled(on);
@@ -65,6 +70,6 @@ public partial class MainWindow : ISettingsHost
         {
             ClearListQuery(); // 絞り込みや検索で隠れているときは、両方を解除する
         }
-        if (FindInList(gameId) != null && TrySelectGame(gameId)) GameGrid.ScrollIntoView(Selected);
+        if (FindInList(gameId) != null && TrySelectGame(gameId)) ScrollToSelected();
     }
 }

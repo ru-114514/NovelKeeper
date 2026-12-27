@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         Loaded += (_, _) => { if (!App.StartInTray) ApplyDetailLayout(); }; // 別ウィンドウは画面が出てから表示
         ApplyCategoryColors();
         InitListQuery();
+        InitPackageView();
         Reload();
 
         // タブの画面（UserControl）とつなぐ。各タブの読み込みより先に

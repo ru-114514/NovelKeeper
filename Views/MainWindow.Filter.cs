@@ -168,6 +168,7 @@ public partial class MainWindow
             GameGrid.SelectedItem = items.FirstOrDefault(g => g.Id == selectedId);
         }
         finally { _suppressSelection = before; }
+        ShowInPackageView(items, toTop: !reloaded);
         if (reloaded || Selected?.Id != _detailGameId) ShowDetail(Selected);
 
         UpdateFilterButtons();

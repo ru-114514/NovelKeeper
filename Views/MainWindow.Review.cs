@@ -390,14 +390,23 @@ public partial class MainWindow
     /// <summary>選んだ（またはドロップされた）画像ファイルを、選択中の作品の画像にする</summary>
     private void ApplyCustomImage(string file)
     {
-        if (Selected?.EgsId is not int egsId) return;
+        if (Selected is { } g) ApplyCustomImage(g, file);
+    }
+
+    private void ApplyCustomImage(Game g, string file)
+    {
+        if (g.EgsId is not int egsId)
+        {
+            MessageBox.Show("批評空間と紐づいていない作品には、画像を設定できません。", "画像の差し替え");
+            return;
+        }
         if (!GameImageService.SetCustom(egsId, file))
         {
             MessageBox.Show("画像として読み込めませんでした（JPEG / PNG / GIF / WebP の、10MB 以下のファイルを選んでください）。", "画像の差し替え");
             return;
         }
-        StatusText.Text = "この作品の画像を差し替えました";
-        ShowImage(Selected);
+        StatusText.Text = $"画像を差し替えました：{g.Title}";
+        if (Selected?.Id == g.Id) ShowImage(g);
     }
 
     /// <summary>差し替えた画像をやめて、取得した画像に戻す</summary>

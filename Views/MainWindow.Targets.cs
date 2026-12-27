@@ -50,12 +50,6 @@ public partial class MainWindow
         if (TrySelectGame(g.Id)) Launch();
     }
 
-    private static T? FindParent<T>(DependencyObject? d) where T : DependencyObject
-    {
-        while (d != null && d is not T) d = ParentOf(d);
-        return d as T;
-    }
-
     /// <summary>一覧の「起動設定」欄の ▼：起動するもの（収録作など）を選び替える</summary>
     private void RowTargetMenu_Click(object sender, RoutedEventArgs e)
     {
@@ -109,7 +103,12 @@ public partial class MainWindow
             MessageBox.Show("作品の行の上にドロップしてください。");
             return;
         }
+        DropTargets(g, files);
+    }
 
+    /// <summary>作品の上にファイルがドロップされた（表・パッケージ表示で共通）</summary>
+    private void DropTargets(Game g, string[] files)
+    {
         // ドロップしたものをすべて「起動するもの」に追加し、最初のものを今使うものにする（進み具合に合わせて切り替え）
         var added = AddTargetsFromFiles(g, files);
         if (added.Count > 0) SetCurrentTarget(g, added[0]);
@@ -179,6 +178,7 @@ public partial class MainWindow
             if (selectTargetId != null) TargetGrid.SelectedItem = g.Targets.FirstOrDefault(t => t.Id == selectTargetId);
         }
         GameGrid.Items.Refresh();
+        UpdateFilterButtons(); // 「要対応」「起動設定が未設定」の件数が変わるため
         _tracker.InvalidateGames();
     }
 

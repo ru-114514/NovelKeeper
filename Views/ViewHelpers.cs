@@ -42,6 +42,13 @@ internal static class ViewHelpers
     public static DependencyObject? ParentOf(DependencyObject d) =>
         d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
 
+    /// <summary>自分か、いちばん近い親のうち、その種類の部品（なければ null）</summary>
+    public static T? FindParent<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null && d is not T) d = ParentOf(d);
+        return d as T;
+    }
+
     /// <summary>ドラッグ中の置き場所を、上にあるときだけ濃くする</summary>
     public static void SetZoneHighlight(Border zone, bool on)
     {
