@@ -36,7 +36,9 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
-                            <DockPanel x:Name="Body" Background="Transparent" LastChildFill="True">
+                            <!-- 動かない下地。浮き上がっても、マウスがカードから外れないようにする -->
+                            <Border Background="Transparent">
+                            <DockPanel x:Name="Body" LastChildFill="True">
                                 <StackPanel DockPanel.Dock="Bottom" Height="48" Margin="2,6,2,0">
                                     <TextBlock x:Name="TitleText" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                                     <TextBlock x:Name="SubText" Text="{Binding PlayTimeText}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
@@ -69,6 +71,7 @@
                                     <Border x:Name="Frame" CornerRadius="6" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False" />
                                 </Grid>
                             </DockPanel>
+                            </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger SourceName="Cover" Property="HasPicture" Value="True">
                                     <Setter TargetName="EmptyTitle" Property="Visibility" Value="Hidden" />

@@ -67,6 +67,8 @@ public partial class PackageView : UserControl
     /// <summary>表で選んでいる作品に、青い枠を合わせる</summary>
     public void ShowSelected(Game? game, bool scroll)
     {
+        // 未保存の確認で元の作品に戻ったときは、選択が変わっていないので動かさない（押したカードを見失わないように）
+        if (ReferenceEquals(Cards.SelectedItem, game)) return;
         _syncing = true;
         try { Cards.SelectedItem = game; }
         finally { _syncing = false; }

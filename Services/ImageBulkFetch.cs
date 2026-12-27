@@ -16,13 +16,14 @@ public static class ImageBulkFetch
 
     /// <summary>
     /// 取りに行く作品の批評空間ID：「すべて」に出る作品のうち、批評空間と紐づいていて、
-    /// settled（画像があるか、最近「画像なし」と分かった作品）に入っていないもの
+    /// settled（画像があるか、最近「画像なし」と分かった作品）に入っていないもの。前に失敗した作品（failed）は最後にする
     /// </summary>
-    public static List<int> Targets(IReadOnlyList<Game> every, bool showBeforePurchase, IReadOnlySet<int> settled) =>
+    public static List<int> Targets(IReadOnlyList<Game> every, bool showBeforePurchase, IReadOnlySet<int> settled, IReadOnlySet<int> failed) =>
         ListQuery.Apply(every, ListFilter.All, "", showBeforePurchase)
             .Where(g => g.EgsId is int id && !settled.Contains(id))
             .Select(g => g.EgsId!.Value)
             .Distinct()
+            .OrderBy(failed.Contains) // 失敗した作品は後ろへ（いつも先頭で失敗して、先へ進めなくなるのを防ぐ）
             .ToList();
 
     /// <param name="lookup">画像の候補の場所を、まとめて聞く</param>
@@ -51,8 +52,9 @@ public static class ImageBulkFetch
             {
                 if (token.IsCancellationRequested) return End(BulkEnd.Canceled);
                 progress(++at);
+                var urls = places.GetValueOrDefault(id) ?? [];
                 ImageFetch result;
-                try { result = await fetch(id, places.GetValueOrDefault(id) ?? [], token); }
+                try { result = await fetch(id, urls, token); }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { return End(BulkEnd.Canceled); }
                 catch (Exception ex)
                 {
@@ -62,7 +64,8 @@ public static class ImageBulkFetch
                 if (result == ImageFetch.Found) found++;
                 else if (result == ImageFetch.Missing) missing++;
                 else failed++;
-                inARow = result == ImageFetch.Failed ? inARow + 1 : 0;
+                if (result == ImageFetch.Failed) inARow++;
+                else if (urls.Count > 0) inARow = 0; // 候補がない作品は通信していないので、数え直さない
                 if (inARow >= MaxFailuresInARow) return End(BulkEnd.TooManyErrors);
             }
         }

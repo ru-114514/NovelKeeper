@@ -312,7 +312,9 @@ public partial class MainWindow
 
         if (path == null)
         {
-            ShowImageInfo("画像が見つかりませんでした");
+            ShowImageInfo(GameImageService.FailedRecently(egsId)
+                ? "通信に失敗して、画像を取得できませんでした（時間をおいて、「画像を取り直す」を押してください）"
+                : "画像が見つかりませんでした");
             return;
         }
         try

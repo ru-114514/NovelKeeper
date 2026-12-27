@@ -15,7 +15,7 @@ public class ImageBulkFetchTests
     public void Targets_SkipUnlinkedSettledAndDuplicates()
     {
         var games = new[] { G(1, 10), G(2, null), G(3, 11), G(4, 12), G(5, 10) };
-        Assert.Equal([10, 12], ImageBulkFetch.Targets(games, showBeforePurchase: true, new HashSet<int> { 11 }));
+        Assert.Equal([10, 12], ImageBulkFetch.Targets(games, showBeforePurchase: true, new HashSet<int> { 11 }, None));
     }
 
     [Fact]
@@ -23,8 +23,36 @@ public class ImageBulkFetchTests
     {
         var games = new[] { G(1, 10), G(2, 11, owned: false) };
         Assert.True(games[1].IsBeforePurchase);
-        Assert.Equal([10, 11], ImageBulkFetch.Targets(games, showBeforePurchase: true, None));
-        Assert.Equal([10], ImageBulkFetch.Targets(games, showBeforePurchase: false, None)); // 「すべて」に出ない作品は対象外
+        Assert.Equal([10, 11], ImageBulkFetch.Targets(games, showBeforePurchase: true, None, None));
+        Assert.Equal([10], ImageBulkFetch.Targets(games, showBeforePurchase: false, None, None)); // 「すべて」に出ない作品は対象外
+    }
+
+    [Fact]
+    public async Task FailedOnes_GoLast_SoTheRestIsReached()
+    {
+        // いつも失敗する作品が先頭に3本あっても、次に押したときは先へ進む
+        var games = Enumerable.Range(1, 10).Select(i => G(i, i)).ToArray();
+        var failed = new HashSet<int>();
+        var got = new HashSet<int>();
+        for (var press = 0; press < 2; press++)
+            await ImageBulkFetch.RunAsync(ImageBulkFetch.Targets(games, true, got, failed), Lookup, (id, _, _) =>
+            {
+                if (id <= 3) { failed.Add(id); return Task.FromResult(ImageFetch.Failed); }
+                got.Add(id);
+                return Task.FromResult(ImageFetch.Found);
+            }, _ => { }, default);
+        Assert.Equal(7, got.Count);
+        Assert.Equal([1, 2, 3], ImageBulkFetch.Targets(games, true, got, failed));
+    }
+
+    [Fact]
+    public async Task NoCandidates_DoesNotResetTheFailureCount()
+    {
+        // 候補がない作品は通信していないので、サイトが動いている証拠にはならない
+        var result = await ImageBulkFetch.RunAsync(Enumerable.Range(1, 30).ToList(),
+            ids => Task.FromResult(ids.ToDictionary(i => i, i => i % 3 == 0 ? new List<string>() : ["https://pics.dmm.co.jp/" + i])),
+            (_, urls, _) => Task.FromResult(urls.Count == 0 ? ImageFetch.Missing : ImageFetch.Failed), _ => { }, default);
+        Assert.Equal(new BulkResult(0, 1, 3, BulkEnd.TooManyErrors), result);
     }
 
     private static Task<Dictionary<int, List<string>>> Lookup(IReadOnlyList<int> ids) =>

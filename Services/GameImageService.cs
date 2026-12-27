@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -72,8 +73,25 @@ public class GameImageService
         return ids;
     }
 
+    /// <summary>取得に失敗した作品と、その時刻（アプリを閉じるまで）。あるかどうか分からないので、ファイルには残さない</summary>
+    private static readonly ConcurrentDictionary<int, DateTime> Failures = new();
+
+    /// <summary>失敗したばかりか（この間は、作品を選んだとき・画面を作り直したときに、自動では取りに行かない）</summary>
+    public static bool FailedRecently(int egsId) => Failures.TryGetValue(egsId, out var at) && DateTime.UtcNow - at < FailureRest;
+
+    private static readonly TimeSpan FailureRest = TimeSpan.FromMinutes(10);
+
+    /// <summary>起動してから、取得に失敗したままの作品（まとめ取得で後ろに回す）</summary>
+    public static IReadOnlySet<int> FailedIds() => Failures.Keys.ToHashSet();
+
+    internal static void ClearFailures() => Failures.Clear();
+
     /// <summary>画像のフォルダの中身をまとめて変えたあとに呼ぶ</summary>
-    public static void NotifyAllChanged() => ImageChanged?.Invoke(0);
+    public static void NotifyAllChanged()
+    {
+        Failures.Clear();
+        ImageChanged?.Invoke(0);
+    }
 
     private static string ImagePath(int egsId) => Path.Combine(Dir, $"{egsId}.jpg");
     private static string NonePath(int egsId) => Path.Combine(Dir, $"{egsId}.none");
@@ -134,9 +152,15 @@ public class GameImageService
     public async Task<string?> GetAsync(int egsId, CancellationToken token)
     {
         if (Cached(egsId) is string cached) return cached;
-        var none = NonePath(egsId);
-        if (File.Exists(none) && DateTime.Now - File.GetLastWriteTime(none) < RetryAfter) return null;
+        if (KnownMissing(egsId) || FailedRecently(egsId)) return null;
         return await FetchAsync(egsId, null, spaced: false, token) == ImageFetch.Found ? Cached(egsId) : null;
+    }
+
+    /// <summary>サイトに画像がないと、最近分かった作品か</summary>
+    private static bool KnownMissing(int egsId)
+    {
+        var none = NonePath(egsId);
+        return File.Exists(none) && DateTime.Now - File.GetLastWriteTime(none) < RetryAfter;
     }
 
     /// <summary>
@@ -148,7 +172,9 @@ public class GameImageService
         await _lock.WaitAsync(token); // 1作品ずつ取得する
         try
         {
+            // 順番を待つ間に、詳細欄とまとめ取得のもう一方が済ませていることがある
             if (Cached(egsId) != null) return ImageFetch.Found;
+            if (KnownMissing(egsId)) return ImageFetch.Missing;
             token.ThrowIfCancellationRequested();
 
             var failed = false;
@@ -164,13 +190,24 @@ public class GameImageService
                 await File.WriteAllBytesAsync(path + ".tmp", bytes!, CancellationToken.None);
                 File.Move(path + ".tmp", path, overwrite: true);
                 if (File.Exists(NonePath(egsId))) File.Delete(NonePath(egsId));
+                Failures.TryRemove(egsId, out _);
                 ImageChanged?.Invoke(egsId);
                 return ImageFetch.Found;
             }
-            if (failed) return ImageFetch.Failed; // 画像がないとは言い切れないので、記録しない
+            if (failed) // 画像がないとは言い切れないので、「画像なし」とは記録しない
+            {
+                Failures[egsId] = DateTime.UtcNow;
+                return ImageFetch.Failed;
+            }
 
             await File.WriteAllTextAsync(NonePath(egsId), DateTime.Now.ToString("s"), CancellationToken.None);
+            Failures.TryRemove(egsId, out _);
             return ImageFetch.Missing;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            Failures[egsId] = DateTime.UtcNow; // 批評空間に候補を聞けなかったときなど
+            throw;
         }
         finally
         {
@@ -181,6 +218,7 @@ public class GameImageService
     /// <summary>画像を取り直す（保存済みの画像と「見つからなかった」記録を消す）</summary>
     public static void Forget(int egsId)
     {
+        Failures.TryRemove(egsId, out _);
         try
         {
             if (File.Exists(ImagePath(egsId))) File.Delete(ImagePath(egsId));
@@ -189,6 +227,9 @@ public class GameImageService
         catch (Exception ex) { Log.Warn("保存した画像を消せませんでした（使用中など）", ex); }
         ImageChanged?.Invoke(egsId);
     }
+
+    private static bool IsNoImage(string url) =>
+        url.Contains("now_printing", StringComparison.OrdinalIgnoreCase) || url.Contains("noimage", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsAllowed(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps &&
@@ -208,8 +249,15 @@ public class GameImageService
         try
         {
             // 転送は自動で追わず、転送先も許可した場所か確かめてから取りに行く（最大3回）
-            for (var hop = 0; hop < 4 && IsAllowed(url); hop++)
+            for (var hop = 0; hop < 4; hop++)
             {
+                if (IsNoImage(url)) return none; // 「準備中」の画像
+                if (!IsAllowed(url))
+                {
+                    if (hop == 0) return none; // はじめから取りに行かない場所
+                    Log.Warn("画像の代わりに、別の場所へ転送された: " + url);
+                    return (ImageFetch.Failed, null); // メンテナンスの案内など
+                }
                 if (spaced && _lastRequest is long last && _gap - Stopwatch.GetElapsedTime(last) is { Ticks: > 0 } wait)
                     await Task.Delay(wait, token);
                 HttpResponseMessage res;
@@ -228,14 +276,16 @@ public class GameImageService
                     Log.Warn($"画像の取得に失敗（{(int)res.StatusCode}）: {url}");
                     return (ImageFetch.Failed, null); // 混雑や一時的な拒否。画像がないとは限らない
                 }
-                if (url.Contains("now_printing", StringComparison.OrdinalIgnoreCase) ||
-                    url.Contains("noimage", StringComparison.OrdinalIgnoreCase)) return none;
                 var type = res.Content.Headers.ContentType?.MediaType ?? "";
-                if (!type.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) return none;
+                if (!type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Warn($"画像の代わりに、別のもの（{type}）が返ってきた: {url}");
+                    return (ImageFetch.Failed, null); // メンテナンスの画面など。「画像なし」と取り違えない
+                }
                 var bytes = await res.Content.ReadAsByteArrayAsync(CancellationToken.None);
                 return bytes.Length >= MinBytes && LooksLikeImage(bytes) ? (ImageFetch.Found, bytes) : none;
             }
-            return none;
+            return (ImageFetch.Failed, null); // 転送が終わらない
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)

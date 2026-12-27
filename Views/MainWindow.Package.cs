@@ -110,7 +110,7 @@ public partial class MainWindow
 
     private CancellationTokenSource? _bulkCts; // まとめ取得の間だけ入っている
 
-    private List<int> MissingImages() => ImageBulkFetch.Targets(_allGames, _cfg.ShowBeforePurchase, GameImageService.Settled());
+    private List<int> MissingImages() => ImageBulkFetch.Targets(_allGames, _cfg.ShowBeforePurchase, GameImageService.Settled(), GameImageService.FailedIds());
 
     /// <summary>「足りない画像を取得（本数）」を合わせる。0本のときと、画像の設定がオフのときは出さない</summary>
     private void UpdateFetchImagesButton()
@@ -134,7 +134,7 @@ public partial class MainWindow
         // 1作品に候補が2〜3か所あることがあり、1か所ごとに1秒以上あける
         var minutes = Math.Max(1, (int)Math.Ceiling(ids.Count * 3 / 60.0));
         if (MessageBox.Show($"画像がまだない {ids.Count} 本の画像を、販売サイトから取得します。\n" +
-                            $"サイトに負担をかけないよう1件ずつ間をあけるので、最大で {minutes} 分ほどかかります。\n" +
+                            $"サイトに負担をかけないよう1件ずつ間をあけるので、およそ {minutes} 分かかります。\n" +
                             "その間も普通に使えます。途中でやめても、取れた分は残ります。\n\n始めますか？",
                 "足りない画像の取得", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         await FetchImagesAsync(ids);

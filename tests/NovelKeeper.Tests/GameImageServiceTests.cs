@@ -13,6 +13,7 @@ public sealed class GameImageServiceTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         GameImageService.DirOverride = _dir;
+        GameImageService.ClearFailures();
     }
 
     public void Dispose()
@@ -91,10 +92,11 @@ public sealed class GameImageServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PlaceholderOrNonImage_IsMissing()
+    public async Task PlaceholderOrNoCandidate_IsMissing()
     {
         Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => Image(size: 500))).FetchAsync(1, TwoUrls, false, default));
-        Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => new(HttpStatusCode.OK) { Content = new StringContent("<html>") })).FetchAsync(2, TwoUrls, false, default));
+        var printing = new Fake(r => r.RequestUri!.ToString().Contains("now_printing") ? Image() : Redirect("https://pics.dmm.com/mono/movie/n/now_printing/now_printing.jpg"));
+        Assert.Equal(ImageFetch.Missing, await Service(printing).FetchAsync(2, TwoUrls[..1], false, default)); // 「準備中」の画像へ転送された
         Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => Image())).FetchAsync(3, [], false, default)); // 候補がない
         Assert.True(HasNone(1) && HasNone(2) && HasNone(3));
     }
@@ -108,6 +110,55 @@ public sealed class GameImageServiceTests : IDisposable
         Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => Status(code))).FetchAsync(7, TwoUrls, false, default));
         Assert.False(HasNone(7)); // 次にまた取りに行ける
         Assert.DoesNotContain(7, GameImageService.Settled());
+    }
+
+    private static HttpResponseMessage Redirect(string to)
+    {
+        var res = Status(HttpStatusCode.Found);
+        res.Headers.Location = new Uri(to);
+        return res;
+    }
+
+    [Fact]
+    public async Task MaintenancePageOrRedirectElsewhere_IsFailed_AndNotRemembered()
+    {
+        // メンテナンス中の画面を「画像なし」と取り違えると、多くの作品が14日間対象から外れてしまう
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => new(HttpStatusCode.OK) { Content = new StringContent("<html>", Encoding.UTF8, "text/html") })).FetchAsync(1, TwoUrls, false, default));
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => Redirect("https://maintenance.example.com/"))).FetchAsync(2, TwoUrls, false, default));
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(r => Redirect(r.RequestUri!.ToString()))).FetchAsync(3, TwoUrls, false, default)); // 転送が終わらない
+        Assert.False(HasNone(1) || HasNone(2) || HasNone(3));
+        // はじめから許可していない場所の候補は、取りに行かず「なし」
+        var site = new Fake(_ => Image());
+        Assert.Equal(ImageFetch.Missing, await Service(site).FetchAsync(4, ["https://example.com/a.jpg"], false, default));
+        Assert.Empty(site.Requests);
+    }
+
+    [Fact]
+    public async Task FailedOnce_IsNotRetriedAutomatically_ButAskingAgainWorks()
+    {
+        var ok = false;
+        var images = new Fake(_ => ok ? Image() : Status(HttpStatusCode.ServiceUnavailable));
+        var service = new GameImageService(Egs(new Fake(_ => Table(Row7))), images, default);
+        Assert.Null(await service.GetAsync(7, default));
+        var count = images.Requests.Count;
+        ok = true;
+        Assert.Null(await service.GetAsync(7, default)); // 画面を作り直すたびに、失敗した作品を取りに行かない
+        Assert.Equal(count, images.Requests.Count);
+        Assert.True(GameImageService.FailedRecently(7));
+        Assert.Contains(7, GameImageService.FailedIds());
+
+        GameImageService.Forget(7); // 「取り直す」を押した
+        Assert.NotNull(await service.GetAsync(7, default));
+        Assert.DoesNotContain(7, GameImageService.FailedIds());
+    }
+
+    [Fact]
+    public async Task JustFoundMissing_IsNotAskedAgain()
+    {
+        var site = new Fake(_ => Status(HttpStatusCode.NotFound));
+        var service = Service(site);
+        await Task.WhenAll(service.FetchAsync(7, TwoUrls, false, default), service.FetchAsync(7, TwoUrls, false, default)); // まとめ取得と詳細欄が重なった
+        Assert.Equal(2, site.Requests.Count); // 候補2つを1回ずつ
     }
 
     [Fact]
