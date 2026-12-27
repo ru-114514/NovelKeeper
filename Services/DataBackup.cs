@@ -355,7 +355,7 @@ public static class DataBackup
             // 外せなければ反映しない（危ない起動設定が残るかもしれないので。保留のまま残し、次の起動でもう一度試す）
             var cleared = ClearMissingLaunchPaths(newDb);
             var adminCleared = ClearAdminFlags(newDb);
-            ClearUnusableSaveDirs(newDb);
+            var saveCleared = ClearUnusableSaveDirs(newDb);
 
             // 設定を先に、DB を最後に移す。保留の DB が残っていることが「まだ反映していない」の目印なので、
             // 途中で失敗しても、次の起動で残りを反映し直せる（DB だけが新しくなって、設定が取り残されることがない）。
@@ -376,12 +376,13 @@ public static class DataBackup
             try { Directory.Delete(pendingDir, true); }
             catch (Exception ex) { Log.Warn("取り込みに使ったフォルダを削除できませんでした", ex); }
 
-            Log.Info($"バックアップを取り込みました（起動設定を外した作品: {cleared} 件、管理者権限の設定を外した作品: {adminCleared} 件）");
+            Log.Info($"バックアップを取り込みました（起動設定を外した作品: {cleared} 件、管理者権限の設定を外した作品: {adminCleared} 件、セーブの場所を外した作品: {saveCleared} 件）");
             return "バックアップを取り込みました。\n\nログイン情報（ID・パスワード）はバックアップに含まれません。\n別のパソコンに戻した場合は、「ログイン設定」タブでログインし直してください。" +
                    (hasConfig ? "\n\n" + KeptSettingsNote : "") +
                    (cleared == 0 ? "" : $"\n\nこのパソコンで使えず（ファイルがない、Steam や DMM Game Player にゲームがない、ネットワーク上の場所、対応していない URL）、" +
                                         $"起動設定を外した作品が {cleared} 件あります。\n「ゲーム起動設定」タブで、「実行ファイルを自動検出」か、手動の設定をしてください。") +
-                   (adminCleared == 0 ? "" : $"\n\n「管理者権限で起動」の設定を {adminCleared} 件の作品から外しました。\n必要な作品は、「起動設定」欄の右クリックから設定し直してください。");
+                   (adminCleared == 0 ? "" : $"\n\n「管理者権限で起動」の設定を {adminCleared} 件の作品から外しました。\n必要な作品は、「起動設定」欄の右クリックから設定し直してください。") +
+                   (saveCleared == 0 ? "" : $"\n\nこのパソコンで使えないセーブデータの場所を、{saveCleared} 件の作品から外しました。\n必要な作品は、詳細欄の「セーブデータ」で登録し直してください。");
         }
         catch (Exception ex)
         {

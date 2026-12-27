@@ -10,10 +10,10 @@ namespace NovelKeeper.Services;
 /// <param name="AnyName">作品の名前に合わないフォルダも含めて集めたものか（遊んでいる間に書き換わったときだけ、候補にする）</param>
 public record SaveFile(string Root, string Path, DateTime Modified, bool Outside, bool AnyName = false);
 
-/// <summary>セーブの場所の候補。ChangedInPlay は、前回遊んでいる間に書き換わったか</summary>
-public record SaveCandidate(string Folder, bool ChangedInPlay, bool NameLooksLikeSave, DateTime Modified, int Files)
+/// <summary>セーブの場所の候補。ChangedInPlay は、前回遊んでいる間に書き換わったか。AnyName は、作品の名前に合わない場所か</summary>
+public record SaveCandidate(string Folder, bool ChangedInPlay, bool NameLooksLikeSave, DateTime Modified, int Files, bool AnyName = false)
 {
-    public string Reason => (ChangedInPlay, NameLooksLikeSave) switch
+    public string Reason => AnyName ? "前回遊んでいる間に書き換わったフォルダです（作品の名前とは合わないので、別のアプリのものかもしれません）" : (ChangedInPlay, NameLooksLikeSave) switch
     {
         (true, true) => "前回遊んでいる間に書き換わっていて、名前もセーブらしいフォルダです",
         (true, false) => "前回遊んでいる間に書き換わったフォルダです",
@@ -54,9 +54,9 @@ public static class SaveLocator
 
             found[folder] = found.TryGetValue(folder, out var c)
                 ? c with { ChangedInPlay = c.ChangedInPlay || changed, Modified = c.Modified > f.Modified ? c.Modified : f.Modified, Files = c.Files + 1 }
-                : new(folder, changed, named, f.Modified, 1);
+                : new(folder, changed, named, f.Modified, 1, f.AnyName);
         }
-        return found.Values.OrderByDescending(c => c.ChangedInPlay).ThenByDescending(c => c.NameLooksLikeSave)
+        return found.Values.OrderByDescending(c => c.ChangedInPlay).ThenBy(c => c.AnyName).ThenByDescending(c => c.NameLooksLikeSave)
             .ThenByDescending(c => c.Modified).Take(MaxCandidates).ToList();
     }
 
@@ -88,14 +88,15 @@ public static class SaveLocator
     public static List<SaveCandidate> Find(Game g, DateTime? start, DateTime? end, string? backupRoot)
     {
         var files = new List<SaveFile>();
+        var skipped = new List<string>(); // 見られなかったフォルダ
         var names = new List<string> { g.Title };
         if (GameFolder(g) is { } dir)
         {
-            files.AddRange(Walk(dir, false));
+            files.AddRange(Walk(dir, false, skipped));
             names.Add(Path.GetFileName(dir));
             // 古いゲームを Program Files に入れていると、セーブが VirtualStore に置かれることがある
             if (Path.GetPathRoot(dir) is { Length: > 0 } root)
-                files.AddRange(Walk(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VirtualStore", dir[root.Length..]), true));
+                files.AddRange(Walk(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VirtualStore", dir[root.Length..]), true, skipped));
             if (!ShortcutResolver.IsUrl(g.ExePath ?? "")) names.Add(Path.GetFileNameWithoutExtension(g.ExePath)!);
         }
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -106,11 +107,13 @@ public static class SaveLocator
                      Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Path.Combine(profile, "AppData", "LocalLow"), local,
                  })
         {
-            foreach (var folder in Named(place, names)) files.AddRange(Walk(folder, true));
+            foreach (var folder in Named(place, names, skipped)) files.AddRange(Walk(folder, true, skipped));
             if (place == local || start == null) continue;
-            foreach (var folder in Folders(place).Where(d => !Common.Contains(d.Name.ToLowerInvariant())))
-                files.AddRange(Walk(folder.FullName, true, depth: 2).Select(f => f with { AnyName = true }));
+            foreach (var folder in Folders(place, skipped).Where(d => !Common.Contains(d.Name.ToLowerInvariant())))
+                files.AddRange(Walk(folder.FullName, true, skipped, depth: 2).Select(f => f with { AnyName = true }));
         }
+
+        if (skipped.Count > 0) Log.Warn($"セーブの場所を探すとき、見られないフォルダを飛ばしました（{skipped.Count} 件）");
 
         return Rank(files.DistinctBy(f => f.Path, StringComparer.OrdinalIgnoreCase), start, end)
             .Where(c => SaveBackup.CheckSource(c.Folder, backupRoot) == null).ToList();
@@ -125,28 +128,28 @@ public static class SaveLocator
     }
 
     /// <summary>作品の名前に合うフォルダ（すぐ下か、メーカー名のフォルダの中）</summary>
-    private static IEnumerable<string> Named(string place, List<string> names)
+    private static IEnumerable<string> Named(string place, List<string> names, List<string> skipped)
     {
         bool Match(DirectoryInfo d) => names.Any(n => NameMatches(n, d.Name));
-        foreach (var d in Folders(place))
+        foreach (var d in Folders(place, skipped))
         {
             if (Match(d)) yield return d.FullName;
-            else foreach (var sub in Folders(d.FullName).Where(Match)) yield return sub.FullName;
+            else foreach (var sub in Folders(d.FullName, skipped).Where(Match)) yield return sub.FullName;
         }
     }
 
-    private static List<DirectoryInfo> Folders(string path)
+    private static List<DirectoryInfo> Folders(string path, List<string> skipped)
     {
         try
         {
             var dir = new DirectoryInfo(path);
             return dir.Exists ? dir.EnumerateDirectories().Where(d => d.LinkTarget == null).ToList() : [];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; } // 見られないフォルダは飛ばす
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { skipped.Add(path); return []; }
     }
 
     /// <summary>浅い所から順に、ファイルの名前と更新日時を集める（深さと数に上限を付ける）</summary>
-    private static List<SaveFile> Walk(string root, bool outside, int depth = MaxDepth)
+    private static List<SaveFile> Walk(string root, bool outside, List<string> skipped, int depth = MaxDepth)
     {
         var list = new List<SaveFile>();
         var queue = new Queue<(string Dir, int Depth)>([(root, 0)]);
@@ -158,8 +161,8 @@ public static class SaveLocator
                 if (!dir.Exists) continue;
                 foreach (var f in dir.EnumerateFiles().Take(MaxFilesPerRoot - list.Count)) list.Add(new(root, f.FullName, f.LastWriteTime, outside));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-            if (at.Depth < depth) foreach (var sub in Folders(at.Dir)) queue.Enqueue((sub.FullName, at.Depth + 1));
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { skipped.Add(at.Dir); continue; }
+            if (at.Depth < depth) foreach (var sub in Folders(at.Dir, skipped)) queue.Enqueue((sub.FullName, at.Depth + 1));
         }
         return list;
     }

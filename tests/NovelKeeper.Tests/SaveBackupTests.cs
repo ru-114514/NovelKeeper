@@ -140,6 +140,23 @@ public class SaveBackupTests : IDisposable
         Assert.Equal(Path.Combine(_root, "別 (2)"), Copy(G("別", 3), Now).Folder);
     }
 
+    /// <summary>題名が変わったり、あとから批評空間の作品とつないだりしても、同じフォルダを使い続ける</summary>
+    [Fact]
+    public void RenamedOrLinkedLater_KeepsUsingTheSameFolder()
+    {
+        var g = new Game { Id = 5, Title = "作品", SaveDir = _save };
+        var folder = Copy(g, Now).Folder;
+        g.EgsId = 77;
+        Assert.Equal(folder, SaveBackup.FolderOf(_root, g));
+        g.Title = "作品 完全版";
+        Assert.Equal(SaveBackupKind.Unchanged, Copy(g, Now.AddHours(1)).Kind);
+        Assert.Equal(folder, SaveBackup.FolderOf(_root, g));
+        // DB を作り直して番号が変わっても、批評空間の番号で見分ける
+        Assert.Equal(folder, SaveBackup.FolderOf(_root, new Game { Id = 9, EgsId = 77, Title = "作品 完全版" }));
+        // 批評空間の番号が違えば、アプリの番号が同じでも別の作品
+        Assert.NotEqual(folder, SaveBackup.FolderOf(_root, new Game { Id = 5, EgsId = 78, Title = "作品" }));
+    }
+
     [Theory]
     [InlineData("A/B:C*?", "A_B_C__")]
     [InlineData("終わり... ", "終わり")]
@@ -242,6 +259,15 @@ public class SaveLocatorTests
         Assert.Equal([@"D:\g\作品\savedata", @"D:\g\作品\data\slot", @"D:\g\作品\save_sample"], list.Select(c => c.Folder));
         Assert.True(list[0].ChangedInPlay);
         Assert.False(list[2].ChangedInPlay);
+    }
+
+    /// <summary>同じように書き換わっていれば、作品の名前に合う場所を先にする（ほかのアプリのファイルに押し出されないように）</summary>
+    [Fact]
+    public void MatchingFolder_ComesBeforeUnrelatedOnes()
+    {
+        var others = Enumerable.Range(1, 6).Select(i => F(@"C:\Users\u\Documents", $@"other{i}\savedata\1.dat", Start.AddMinutes(50), outside: true) with { AnyName = true });
+        var list = SaveLocator.Rank([.. others, F(Docs, "001.sav", Start.AddMinutes(5), outside: true)], Start, End);
+        Assert.Equal(Docs, list[0].Folder);
     }
 
     [Fact]

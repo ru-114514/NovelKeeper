@@ -91,16 +91,28 @@ public static class SaveBackup
         return Reserved.IsMatch(name) ? "_" + name : name;
     }
 
-    private static string KeyOf(Game g) => g.EgsId is int egs ? $"egs-{egs}" : $"id-{g.Id}";
+    private static string KeyOf(Game g) => g.EgsId is int egs ? $"egs-{egs} id-{g.Id}" : $"id-{g.Id}";
+
+    /// <summary>目印がその作品のものか。両方に批評空間の番号があればそれで、なければアプリの番号で見分ける（あとから批評空間の作品とつないでも同じと分かる）</summary>
+    private static bool IsKeyOf(string? key, Game g)
+    {
+        if (key == null) return false;
+        var parts = key.Split(' ');
+        var egs = parts.FirstOrDefault(p => p.StartsWith("egs-", StringComparison.Ordinal));
+        return egs != null && g.EgsId != null ? egs == $"egs-{g.EgsId}" : parts.Contains($"id-{g.Id}");
+    }
 
     /// <summary>その作品の控えのフォルダ。同じ名前の別の作品や、利用者のフォルダがあれば「作品名 (2)」などにする（まだなければ、これから作る場所）</summary>
     public static string FolderOf(string root, Game g)
     {
+        // 題名が変わっていても、前から使っているフォルダを使い続ける
+        if (Directory.Exists(root) && Directory.GetDirectories(root).FirstOrDefault(d => IsKeyOf(ReadKey(d), g)) is { } used) return used;
+
         var name = SafeName(g.Title);
         for (var n = 1; ; n++)
         {
             var folder = Path.Combine(root, n == 1 ? name : $"{name} ({n})");
-            if (!Directory.Exists(folder) && !File.Exists(folder) || ReadKey(folder) == KeyOf(g)) return folder;
+            if (!Directory.Exists(folder) && !File.Exists(folder)) return folder;
         }
     }
 
