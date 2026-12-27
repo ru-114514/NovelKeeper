@@ -6,13 +6,13 @@ public enum CardMove { Left, Right, Up, Down, Home, End, PageUp, PageDown }
 /// <summary>パッケージ表示の、カードの大きさと並べ方の規則（画面に触れないので、そのままテストできる）</summary>
 public static class PackageLayout
 {
-    public const double MinWidth = 100, MaxWidth = 260, DefaultWidth = 150;
+    public const double MinWidth = 100, MaxWidth = 260, DefaultWidth = 160;
 
     /// <summary>カードどうしの、いちばん狭いすき間（左右の端も同じだけあける）</summary>
     public const double Gap = 14;
 
-    /// <summary>絵の下に出す文字（作品名とプレイ時間）の高さ</summary>
-    public const double TextHeight = 48;
+    /// <summary>絵の下に出す文字（作品名とプレイ時間）の高さ（48）と、絵との間のすき間（6）。PackageView.xaml と合わせる</summary>
+    public const double TextHeight = 54;
 
     /// <summary>範囲に収める（数でない値は初期の大きさ）</summary>
     public static double NormalizeWidth(double width) =>
@@ -22,8 +22,8 @@ public static class PackageLayout
     public static double StepWidth(double current, int wheelDelta) =>
         NormalizeWidth(NormalizeWidth(current) + 10 * Math.Sign(wheelDelta));
 
-    /// <summary>カード1枚の高さ（絵は幅2：高さ3）</summary>
-    public static double CardHeight(double cardWidth) => cardWidth * 1.5 + TextHeight;
+    /// <summary>カード1枚の高さ。絵の枠は正方形（縦長のパッケージと横長の絵が混ざるので、どちらも同じくらいの大きさに見せる）</summary>
+    public static double CardHeight(double cardWidth) => cardWidth + TextHeight;
 
     /// <param name="Pitch">隣のカードまでの間隔（左端から左端まで）</param>
     /// <param name="Left">1列目の左の余白</param>

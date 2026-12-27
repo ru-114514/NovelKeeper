@@ -60,10 +60,19 @@ public class PackageLayoutTests
     [Fact]
     public void Move_WithNoCards_IsNone() => Assert.Equal(-1, PackageLayout.Move(0, 0, 4, 2, CardMove.Down));
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(260)]
+    public void Cover_IsSquare(double width)
+    {
+        // 絵の枠は正方形。残りは文字の欄（48）と、その上のすき間（6）
+        Assert.Equal(width + 48 + 6, PackageLayout.CardHeight(width), 6);
+    }
+
     [Fact]
     public void Width_IsKeptInRange()
     {
-        Assert.Equal(150, PackageLayout.NormalizeWidth(double.NaN));
+        Assert.Equal(160, PackageLayout.NormalizeWidth(double.NaN));
         Assert.Equal(100, PackageLayout.NormalizeWidth(-5));
         Assert.Equal(260, PackageLayout.NormalizeWidth(9999));
         Assert.Equal(160, PackageLayout.StepWidth(150, 120));
