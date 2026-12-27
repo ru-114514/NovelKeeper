@@ -2,9 +2,17 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- 一覧画面で使う色と、共通の見た目。強調色（青）は App.xaml.cs の ApplyTheme で決める -->
 
-    <!-- 起動設定が必要な作品（黄） -->
-    <SolidColorBrush x:Key="NeedsSetupBorder" Color="#E0A000" />
-    <SolidColorBrush x:Key="NeedsSetupFill" Color="#33E0A000" />
+    <!-- 一覧の「起動設定」欄：設定済み（緑）・管理者権限で起動（紫）・未設定（黄。プレイ中なのに未設定の作品は濃い黄） -->
+    <SolidColorBrush x:Key="LaunchSetBorder" Color="#3FC456" />
+    <SolidColorBrush x:Key="LaunchSetFill" Color="#333FC456" />
+    <SolidColorBrush x:Key="LaunchAdminBorder" Color="#9B59D0" />
+    <SolidColorBrush x:Key="LaunchAdminFill" Color="#339B59D0" />
+    <SolidColorBrush x:Key="LaunchUnsetBorder" Color="#E0A000" />
+    <SolidColorBrush x:Key="LaunchUnsetFill" Color="#1FE0A000" />
+    <SolidColorBrush x:Key="NeedsSetupFill" Color="#80E0A000" />
+    <!-- 「要対応」のボタン（1本以上あるとき。文字は白） -->
+    <SolidColorBrush x:Key="AttentionFill" Color="#C93A32" />
+    <SolidColorBrush x:Key="AttentionHover" Color="#B02F28" />
     <!-- 得点の採点し直しなど、確かめてほしい所（赤） -->
     <SolidColorBrush x:Key="AlertBorder" Color="#E5534B" />
     <SolidColorBrush x:Key="AlertFill" Color="#33E5534B" />
@@ -42,6 +50,15 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- 同じものの、切り替えのボタン（RadioButton）用 -->
+    <DataTemplate x:Key="IconRadioLabel">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=RadioButton}}" FontFamily="{StaticResource IconFont}"
+                       FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+
     <!-- 絞り込みのボタン（1つだけ選べる）。選んでいるものは、青い枠と薄い青 -->
     <Style x:Key="FilterButton" TargetType="RadioButton">
         <Setter Property="Margin" Value="2" />
@@ -66,6 +83,35 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="#334C8DFF" />
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 「要対応」が1本以上あるときのボタン：赤く塗る。選んでいる間は、太い枠を付ける -->
+    <Style x:Key="AttentionFilterButton" TargetType="RadioButton">
+        <Setter Property="Margin" Value="2" />
+        <Setter Property="Padding" Value="11,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Box" CornerRadius="4" BorderThickness="2" Background="{StaticResource AttentionFill}" BorderBrush="{StaticResource AttentionFill}">
+                        <ContentPresenter VerticalAlignment="Center" Margin="10,4" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource AttentionHover}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

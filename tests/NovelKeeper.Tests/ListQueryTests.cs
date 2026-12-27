@@ -139,14 +139,15 @@ public class ListQueryTests
     // ---------------- 一覧の表示 ----------------
 
     [Fact]
-    public void ShowsLaunchName_OnlyWhenThereAreSeveralTargets()
+    public void LaunchStateText_TellsSetOrUnset_AndNameWhenSeveral()
     {
-        var g = new Game { ExePath = @"C:\g\a.exe", Targets = [new LaunchTarget { Path = @"C:\g\a.exe" }] };
-        Assert.False(g.ShowsLaunchName);
-        g.Targets.Add(new LaunchTarget { Path = @"C:\g\b.exe" });
-        Assert.True(g.ShowsLaunchName);
+        Assert.Equal("未設定", new Game().LaunchStateText);
+        var g = new Game { ExePath = @"D:\g\a.exe", Targets = { new LaunchTarget { Path = @"D:\g\a.exe", Label = "本編" } } };
+        Assert.Equal("設定済み", g.LaunchStateText);
+        g.Targets.Add(new LaunchTarget { Path = @"D:\g\b.exe", Label = "続編" });
+        Assert.Equal("本編", g.LaunchStateText);
         g.ExePath = null;
-        Assert.False(g.ShowsLaunchName);
+        Assert.Equal("未設定", g.LaunchStateText);
     }
 
     [Fact]

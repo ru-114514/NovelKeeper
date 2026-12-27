@@ -209,8 +209,8 @@ public class Game
     /// <summary>実行ファイルが未設定か（一覧の「起動設定」欄で使う）</summary>
     public bool IsLaunchUnset => string.IsNullOrWhiteSpace(ExePath);
     public bool IsLaunchSet => !IsLaunchUnset;
-    /// <summary>一覧に起動ファイルの名前も出すか（2つ以上あるときだけ。どれを使うか見分けるため）</summary>
-    public bool ShowsLaunchName => IsLaunchSet && Targets.Count >= 2;
+    /// <summary>一覧の「起動設定」欄の文字。色だけに頼らず、設定済みか未設定かを言葉でも出す（起動ファイルが2つ以上ある作品は、どれを使うか見分けられるように名前）</summary>
+    public string LaunchStateText => IsLaunchUnset ? "未設定" : Targets.Count >= 2 ? LaunchText : "設定済み";
 
     /// <summary>設定の「すべての作品を常に管理者権限で起動する」（一覧の盾の印用。画面側が設定と同じ値にそろえる）</summary>
     public static bool AlwaysRunAsAdmin { get; set; }

@@ -6,7 +6,7 @@
     <!-- 選んでいる作品は表（GameGrid）が持つ。ここはそれを映すだけなので、クリックとキーは PackageView.xaml.cs で受けて知らせる -->
     <ListBox x:Name="Cards" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" IsTextSearchEnabled="False"
              Background="Transparent" BorderThickness="0" Padding="0" FocusVisualStyle="{x:Null}" AllowDrop="True"
-             AutomationProperties.Name="作品（パッケージ表示）"
+             AutomationProperties.Name="作品（画像表示）"
              KeyboardNavigation.TabNavigation="Once"
              SelectionChanged="Cards_SelectionChanged"
              PreviewMouseDown="Cards_PreviewMouseDown"

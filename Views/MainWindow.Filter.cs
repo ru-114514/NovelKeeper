@@ -129,6 +129,9 @@ public partial class MainWindow
             button.Content = FilterText(filter);
             button.IsChecked = _filter == filter;
         }
+        // 「要対応」は、1本でもあれば赤く目立たせる。0本なら、ほかのボタンと同じ
+        var needs = ListQuery.Count(_allGames, ListFilter.NeedsAction, _cfg.ShowBeforePurchase) > 0;
+        _filterButtons[ListFilter.NeedsAction].Style = (Style)FindResource(needs ? "AttentionFilterButton" : "FilterButton");
         var other = OtherFilters.Contains(_filter);
         OtherFilterButton.Content = (other ? FilterText(_filter) : "その他") + " ▼";
         OtherFilterButton.IsChecked = other;

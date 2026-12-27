@@ -48,10 +48,10 @@
                                 ToolTip="入りきらない操作を表示します" Visibility="Collapsed" />
                         <!-- 一覧の見せ方の切り替え（いつも見える。MainWindow.Package.cs） -->
                         <StackPanel x:Name="ViewSwitch" Grid.Column="4" Orientation="Horizontal" Margin="6,0,0,0">
-                            <RadioButton x:Name="TableViewButton" Content="表" Style="{StaticResource FilterButton}" GroupName="ListView" IsChecked="True"
-                                         ToolTip="作品を表で並べます" />
-                            <RadioButton x:Name="PackageViewButton" Content="パッケージ" Style="{StaticResource FilterButton}" GroupName="ListView"
-                                         ToolTip="作品をパッケージの絵で並べます" />
+                            <RadioButton x:Name="TableViewButton" Content="一覧表示" Tag="&#xE8FD;" ContentTemplate="{StaticResource IconRadioLabel}" Style="{StaticResource FilterButton}" GroupName="ListView" IsChecked="True"
+                                         ToolTip="作品を、文字の一覧（表）で並べます" />
+                            <RadioButton x:Name="PackageViewButton" Content="画像表示" Tag="&#xE8B9;" ContentTemplate="{StaticResource IconRadioLabel}" Style="{StaticResource FilterButton}" GroupName="ListView"
+                                         ToolTip="作品を、パッケージの画像で並べます" />
                         </StackPanel>
                     </Grid>
 
@@ -59,8 +59,12 @@
                     <WrapPanel x:Name="FilterBar" DockPanel.Dock="Top" Margin="4,0,4,2">
                         <RadioButton x:Name="OtherFilterButton" Content="その他 ▼" Style="{StaticResource FilterButton}" GroupName="ListFilter"
                                      Click="OtherFilter_Click" ToolTip="起動設定が未設定・発売前・発売後・購入前・購入確認が必要な作品に絞り込みます" />
-                        <Button Content="並び替え…" Tag="&#xE8CB;" ContentTemplate="{StaticResource IconLabel}" Click="Sort_Click" Margin="14,2,2,2"
-                                ToolTip="見出しをクリックしても並び替えられます（Shift を押しながらクリックすると条件を追加）" />
+                        <!-- ここから並び替え。絞り込みと見分けられるように、間をあけて線で区切る（折り返しても線が離れないように、ボタンと1組にする） -->
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="16,6,16,6" />
+                            <Button Content="並び替え…" Tag="&#xE8CB;" ContentTemplate="{StaticResource IconLabel}" Click="Sort_Click" Margin="2"
+                                    ToolTip="見出しをクリックしても並び替えられます（Shift を押しながらクリックすると条件を追加）" />
+                        </StackPanel>
                         <!-- 並び替えの設定1〜3：設定ボタンと、設定済みのときだけ出る「×」（解除）。MainWindow.SortPresets.cs -->
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="SortPreset1" Content="設定1" Tag="0" Click="SortPreset_Click" />
@@ -173,7 +177,7 @@
                                         <DataGridTextColumn Header="長文感想" Binding="{Binding MemoHead}" Width="240" />
                                         <DataGridTextColumn Header="ネタバレ" Binding="{Binding NetabareText}" Width="70" />
                                         <!-- 起動設定：未設定の作品は、ここにショートカットや exe をドロップして設定する -->
-                                        <DataGridTemplateColumn Header="起動設定" Width="110" SortMemberPath="IsLaunchUnset">
+                                        <DataGridTemplateColumn Header="起動設定" Width="130" SortMemberPath="IsLaunchUnset">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <!-- 左：起動設定（ダブルクリックで起動）／右：▼（起動するもの（収録作など）を選び替える） -->
@@ -184,13 +188,21 @@
                                                         </Grid.ColumnDefinitions>
                                                         <Border Padding="4,1" CornerRadius="3" BorderThickness="1" ToolTip="{Binding LaunchTip}">
                                                             <Border.Style>
-                                                                <!-- プレイ中なのに未設定の作品だけ、黄色で目立たせる -->
+                                                                <!-- 設定済みは緑、管理者権限で起動する作品は紫、未設定は黄（プレイ中なのに未設定なら濃い黄） -->
                                                                 <Style TargetType="Border">
-                                                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                                                    <Setter Property="Background" Value="Transparent" />
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource LaunchSetBorder}" />
+                                                                    <Setter Property="Background" Value="{StaticResource LaunchSetFill}" />
                                                                     <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding RunsAsAdmin}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource LaunchAdminBorder}" />
+                                                                            <Setter Property="Background" Value="{StaticResource LaunchAdminFill}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsLaunchUnset}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource LaunchUnsetBorder}" />
+                                                                            <Setter Property="Background" Value="{StaticResource LaunchUnsetFill}" />
+                                                                        </DataTrigger>
                                                                         <DataTrigger Binding="{Binding NeedsLaunchSetup}" Value="True">
-                                                                            <Setter Property="BorderBrush" Value="{StaticResource NeedsSetupBorder}" />
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource LaunchUnsetBorder}" />
                                                                             <Setter Property="Background" Value="{StaticResource NeedsSetupFill}" />
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
@@ -202,26 +214,8 @@
                                                                            Visibility="{Binding IsLaunchSet, Converter={StaticResource BoolToVisible}}" />
                                                                 <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,5,0"
                                                                            Visibility="{Binding RunsAsAdmin, Converter={StaticResource BoolToVisible}}" />
-                                                                <!-- 名前は、起動ファイルが2つ以上ある作品だけ。未設定の作品は「＋ 設定」 -->
-                                                                <TextBlock Text="{Binding LaunchText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock">
-                                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding ShowsLaunchName}" Value="True">
-                                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding IsLaunchUnset}" Value="True">
-                                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                                    <Setter Property="Opacity" Value="0.55" />
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding NeedsLaunchSetup}" Value="True">
-                                                                                    <Setter Property="Opacity" Value="1" />
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
+                                                                <!-- 「設定済み」「未設定」。起動ファイルが2つ以上ある作品は、選んでいるものの名前 -->
+                                                                <TextBlock Text="{Binding LaunchStateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                             </DockPanel>
                                                         </Border>
                                                         <Button Grid.Column="1" Content="▼" Padding="5,0" Margin="3,0,0,0" MinHeight="0" MinWidth="0"
