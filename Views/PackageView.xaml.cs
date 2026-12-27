@@ -48,6 +48,9 @@ public partial class PackageView : UserControl
     /// <summary>この作品の起動ボタンが押された</summary>
     public event Action<Game>? LaunchRequested;
 
+    /// <summary>この作品の ▼（起動するものを選ぶ）が押された</summary>
+    public event Action<Game, Button>? TargetMenuRequested;
+
     /// <summary>Ctrl＋ホイール（回した量）</summary>
     public event Action<int>? WheelZoom;
 
@@ -124,7 +127,7 @@ public partial class PackageView : UserControl
     private void Cards_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is not DependencyObject src || ViewHelpers.FindParent<ScrollBar>(src) != null) return;
-        if (ViewHelpers.FindParent<ButtonBase>(src) != null) return; // 起動ボタン
+        if (ViewHelpers.FindParent<ButtonBase>(src) != null) return; // 起動と ▼ のボタン
         Cards.Focus();
         ShowSelectedBand = false;
         e.Handled = true; // 押したまま動かしたときに、次々と選ばれないようにする
@@ -164,5 +167,10 @@ public partial class PackageView : UserControl
     private void Launch_Click(object sender, RoutedEventArgs e)
     {
         if (GameAt(sender) is { } g) LaunchRequested?.Invoke(g);
+    }
+
+    private void TargetMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameAt(sender) is { } g) TargetMenuRequested?.Invoke(g, (Button)sender);
     }
 }

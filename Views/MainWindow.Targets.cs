@@ -53,7 +53,12 @@ public partial class MainWindow
     /// <summary>一覧の「起動設定」欄の ▼：起動するもの（収録作など）を選び替える</summary>
     private void RowTargetMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: Game row } button) return;
+        if (sender is Button { DataContext: Game row } button) ShowTargetMenu(row, button);
+    }
+
+    /// <summary>起動するもの（収録作など）を選び替えるメニューを、ボタンの下に出す（一覧表示・画像表示で共通）</summary>
+    private void ShowTargetMenu(Game row, Button button)
+    {
         if (!TrySelectGame(row.Id) || Selected is not { } g) return;
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         foreach (var mi in TargetMenuItems(g)) menu.Items.Add(mi);

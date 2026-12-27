@@ -57,14 +57,19 @@
                                     </Border>
 
                                     <!-- マウスを乗せるか、キーボードで選ぶと出る帯：状態・得点・起動 -->
-                                    <Border x:Name="Band" VerticalAlignment="Bottom" CornerRadius="0,0,6,6" Background="{StaticResource CardBandFill}" Padding="8,6" Visibility="Collapsed">
+                                    <Border x:Name="Band" VerticalAlignment="Bottom" CornerRadius="0,0,6,6" Background="{StaticResource CardBandFill}" Padding="6" Visibility="Collapsed">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,6">
                                                 <TextBlock x:Name="ScoreText" DockPanel.Dock="Right" Text="{Binding MyScore, StringFormat={}{0}点}" FontSize="12" FontWeight="Bold" Foreground="White" />
                                                 <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="White" TextTrimming="CharacterEllipsis" />
                                             </DockPanel>
-                                            <Button x:Name="LaunchButton" Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
-                                                    Style="{DynamicResource AccentButtonStyle}" Focusable="False" HorizontalAlignment="Stretch" Padding="4,3" ToolTip="この作品を起動します" />
+                                            <DockPanel>
+                                                <!-- 起動するもの（収録作など）を選び替える。一覧表示の ▼ と同じ。起動設定がない作品では出さない -->
+                                                <Button x:Name="TargetButton" DockPanel.Dock="Right" Content="▼" Click="TargetMenu_Click" Focusable="False" Foreground="White"
+                                                        Background="#40FFFFFF" MinWidth="0" Padding="4,3" Margin="3,0,0,0" ToolTip="起動するファイルを選択" AutomationProperties.Name="起動するファイルを選択" />
+                                                <Button x:Name="LaunchButton" Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
+                                                        Style="{DynamicResource AccentButtonStyle}" Focusable="False" HorizontalAlignment="Stretch" Padding="4,3" ToolTip="この作品を起動します" />
+                                            </DockPanel>
                                         </StackPanel>
                                     </Border>
 
@@ -80,6 +85,7 @@
                                     <Setter TargetName="ScoreText" Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsLaunchUnset}" Value="True">
+                                    <Setter TargetName="TargetButton" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="LaunchButton" Property="Content" Value="設定" />
                                     <Setter TargetName="LaunchButton" Property="Tag" Value="&#xE710;" />
                                     <Setter TargetName="LaunchButton" Property="ToolTip" Value="詳細欄の起動ファイル設定を開きます" />

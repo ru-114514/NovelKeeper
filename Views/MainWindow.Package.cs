@@ -22,6 +22,7 @@ public partial class MainWindow
         PackageList.Picked += g => GameGrid.SelectedItem = g; // 未保存の確認は、表で選んだときと同じ所で行う
         GameGrid.SelectionChanged += (_, _) => PackageList.ShowSelected(Selected, scroll: _cfg.PackageView && !_suppressSelection);
         PackageList.LaunchRequested += LaunchFromCard;
+        PackageList.TargetMenuRequested += ShowTargetMenu;
         PackageList.WheelZoom += delta => SetCardWidth(PackageLayout.StepWidth(_cfg.PackageCardWidth, delta));
 
         CardSizeSlider.Minimum = PackageLayout.MinWidth;
