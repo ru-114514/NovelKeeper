@@ -305,7 +305,7 @@
                                         <!-- 右に置くと縦1列、下に置くと横に並ぶ（幅に合わせて折り返す） -->
                                         <WrapPanel x:Name="DetailPanel" IsEnabled="False" Orientation="Horizontal">
 
-                                            <!-- ① 作品の情報 -->
+                                            <!-- ① 作品の情報と、起動ファイル設定（画像のすぐ下。開閉できる） -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
                                                 <!-- 作品の画像（批評空間の作品情報から取得して、PCに保存しておく） -->
                                                 <!-- 画像ファイルをここにドラッグ＆ドロップすると、この作品の画像に差し替える（枠は詳細欄の幅に合わせる） -->
@@ -322,6 +322,34 @@
                                                                    Visibility="Collapsed" />
                                                     </Grid>
                                                 </Border>
+                                                <!-- 起動するもの（収録作ごとに、いくつでも登録できる）。閉じていても、ここにドロップして追加できる -->
+                                                <Expander x:Name="ExpTargets" Tag="targets" Header="起動ファイル設定" Margin="0,0,0,8"
+                                                          AllowDrop="True" PreviewDragOver="TargetGrid_PreviewDragOver" PreviewDrop="TargetGrid_PreviewDrop"
+                                                          Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
+                                                    <StackPanel Margin="4,4,0,0">
+                                                        <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄はダブルクリックで編集。"
+                                                                   TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,2" />
+                                                        <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                                                  HeadersVisibility="Column" SelectionMode="Single" Height="150" Margin="0,2,0,4"
+                                                                  CellEditEnding="TargetGrid_CellEditEnding"
+                                                                  HorizontalScrollBarVisibility="Auto">
+                                                            <DataGrid.Columns>
+                                                                <DataGridTextColumn Header="" Binding="{Binding CurrentMark}" IsReadOnly="True" Width="24" />
+                                                                <DataGridTextColumn Header="名前" Binding="{Binding Label, UpdateSourceTrigger=LostFocus}" Width="100" />
+                                                                <DataGridTextColumn Header="ファイル" Binding="{Binding Path, UpdateSourceTrigger=LostFocus}" Width="220" />
+                                                                <DataGridTextColumn Header="監視" Binding="{Binding MonitorProcess, UpdateSourceTrigger=LostFocus}" Width="90" />
+                                                            </DataGrid.Columns>
+                                                        </DataGrid>
+                                                        <WrapPanel>
+                                                            <Button Content="これを使う" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="UseTarget_Click" FontWeight="Bold"
+                                                                    ToolTip="選んだものを、一覧の「起動設定」と「起動」で使うようにします" />
+                                                            <Button Content="追加…" Tag="&#xE710;" ContentTemplate="{StaticResource IconLabel}" Click="AddTargetFiles_Click" ToolTip="ファイルを選んで追加します（複数選択できます）" />
+                                                            <Button Content="↑" Click="MoveTargetUp_Click" ToolTip="上へ" />
+                                                            <Button Content="↓" Click="MoveTargetDown_Click" ToolTip="下へ" />
+                                                            <Button Content="削除" Click="DeleteTarget_Click" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Expander>
                                                 <TextBlock x:Name="DetailSummary" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,6" />
                                                 <!-- 管理者権限で起動する作品のときだけ表示（一覧の盾の印と同じ） -->
                                                 <Border x:Name="AdminBadge" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,6" Padding="8,2"
@@ -452,37 +480,9 @@
                                                 </Expander>
                                             </StackPanel>
 
-                                            <!-- ③ 起動ファイル設定と、その他の操作（開閉できる） -->
+                                            <!-- ③ その他の操作（開閉できる） -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
-                                                <!-- 起動するもの（収録作ごとに、いくつでも登録できる）。閉じていても、ここにドロップして追加できる -->
-                                                <Expander x:Name="ExpTargets" Tag="targets" Header="起動ファイル設定"
-                                                          AllowDrop="True" PreviewDragOver="TargetGrid_PreviewDragOver" PreviewDrop="TargetGrid_PreviewDrop"
-                                                          Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
-                                                    <StackPanel Margin="4,4,0,0">
-                                                        <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄はダブルクリックで編集。"
-                                                                   TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,2" />
-                                                        <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                                                                  HeadersVisibility="Column" SelectionMode="Single" Height="150" Margin="0,2,0,4"
-                                                                  CellEditEnding="TargetGrid_CellEditEnding"
-                                                                  HorizontalScrollBarVisibility="Auto">
-                                                            <DataGrid.Columns>
-                                                                <DataGridTextColumn Header="" Binding="{Binding CurrentMark}" IsReadOnly="True" Width="24" />
-                                                                <DataGridTextColumn Header="名前" Binding="{Binding Label, UpdateSourceTrigger=LostFocus}" Width="100" />
-                                                                <DataGridTextColumn Header="ファイル" Binding="{Binding Path, UpdateSourceTrigger=LostFocus}" Width="220" />
-                                                                <DataGridTextColumn Header="監視" Binding="{Binding MonitorProcess, UpdateSourceTrigger=LostFocus}" Width="90" />
-                                                            </DataGrid.Columns>
-                                                        </DataGrid>
-                                                        <WrapPanel>
-                                                            <Button Content="これを使う" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="UseTarget_Click" FontWeight="Bold"
-                                                                    ToolTip="選んだものを、一覧の「起動設定」と「起動」で使うようにします" />
-                                                            <Button Content="追加…" Tag="&#xE710;" ContentTemplate="{StaticResource IconLabel}" Click="AddTargetFiles_Click" ToolTip="ファイルを選んで追加します（複数選択できます）" />
-                                                            <Button Content="↑" Click="MoveTargetUp_Click" ToolTip="上へ" />
-                                                            <Button Content="↓" Click="MoveTargetDown_Click" ToolTip="下へ" />
-                                                            <Button Content="削除" Click="DeleteTarget_Click" />
-                                                        </WrapPanel>
-                                                    </StackPanel>
-                                                </Expander>
-                                                <Expander x:Name="ExpOthers" Tag="others" Header="その他の操作" Margin="0,8,0,0"
+                                                <Expander x:Name="ExpOthers" Tag="others" Header="その他の操作"
                                                           Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
                                                     <StackPanel Margin="4,4,0,0">
                                                         <TextBlock x:Name="DetailInfo" Margin="0,0,0,8" TextWrapping="Wrap" Opacity="0.7" />
