@@ -348,6 +348,14 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void OldConfigWithoutPackageView_StartsWithTable()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<EgsConfig>("{}")!;
+        Assert.False(old.PackageView); // 初期は今までどおりの表
+        Assert.Equal(PackageLayout.DefaultWidth, old.PackageCardWidth);
+    }
+
+    [Fact]
     public void ListLayout_DropsLaunchColumnWidth_Once()
     {
         // 起動設定の列を小さくしたので、前の版で保存した幅（起動設定だけ）を1回だけ捨てる

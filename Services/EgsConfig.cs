@@ -230,6 +230,12 @@ public class EgsConfig
         return true;
     }
 
+    /// <summary>一覧を、表ではなくパッケージの絵で並べるか</summary>
+    public bool PackageView { get; set; }
+
+    /// <summary>パッケージ表示の、カードの幅。読むときは PackageLayout.NormalizeWidth を通す</summary>
+    public double PackageCardWidth { get; set; } = PackageLayout.DefaultWidth;
+
     /// <summary>詳細欄に作品の画像を表示するか（オンだと、作品を選んだときに画像を取得する。初期はオン。オフでも、自分で差し替えた画像は表示する）</summary>
     public bool ShowImages { get; set; } = true;
 
