@@ -157,6 +157,22 @@ public class Game
     internal bool NeedsPurchaseCheckOn(DateTime today) =>
         IsBeforePurchase && !string.IsNullOrEmpty(Review.PurchaseWill) && IsReleasedOn(today);
 
+    /// <summary>プレイ中なのに、起動設定がないか（一覧で目立たせる。ほかの状態の作品は、未設定でも困らないので含めない）</summary>
+    public bool NeedsLaunchSetup => Status == GameStatus.Playing && IsLaunchUnset;
+
+    /// <summary>「要対応」に入る理由（例：「起動設定なし・未反映」）。なければ空</summary>
+    public string ActionReason =>
+        JoinReasons(NeedsLaunchSetup, NeedsPurchaseCheck, PendingReview.Count > 0, ScoreNeedsAttention);
+
+    internal static string JoinReasons(bool launch, bool purchase, bool pending, bool score) =>
+        string.Join("・", new[]
+        {
+            launch ? "起動設定なし" : "",
+            purchase ? "購入確認" : "",
+            pending ? "未反映" : "",
+            score ? "採点し直し" : "",
+        }.Where(s => s != ""));
+
     /// <summary>一覧の行の色分けと、「表示:」の絞り込み用：発売日が先の作品は「発売前」、所持がなく手つかずの作品は「購入前」（両方なら「発売前」）</summary>
     public string Category => IsUnreleased ? "発売前" : IsBeforePurchase ? "購入前" : "";
 
@@ -193,6 +209,8 @@ public class Game
     /// <summary>実行ファイルが未設定か（一覧の「起動設定」欄で使う）</summary>
     public bool IsLaunchUnset => string.IsNullOrWhiteSpace(ExePath);
     public bool IsLaunchSet => !IsLaunchUnset;
+    /// <summary>一覧に起動ファイルの名前も出すか（2つ以上あるときだけ。どれを使うか見分けるため）</summary>
+    public bool ShowsLaunchName => IsLaunchSet && Targets.Count >= 2;
 
     /// <summary>設定の「すべての作品を常に管理者権限で起動する」（一覧の色分け用。画面側が設定と同じ値にそろえる）</summary>
     public static bool AlwaysRunAsAdmin { get; set; }
