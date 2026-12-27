@@ -53,7 +53,7 @@ public sealed class SaveCandidateWindow : Window
     }
 }
 
-/// <summary>セーブデータの控えをオンにするときの設定。取り方と保存先の両方を選ぶまで、決定できない</summary>
+/// <summary>セーブデータの控えの設定。取り方と保存先の両方を選ぶまで、決定できない</summary>
 public sealed class SaveBackupSetupWindow : Window
 {
     public SaveBackupMode Mode { get; private set; }

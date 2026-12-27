@@ -351,7 +351,7 @@
                                                         </WrapPanel>
                                                     </StackPanel>
                                                 </Expander>
-                                                <!-- セーブデータの控え（詳細設定でオンにしたときだけ出す） -->
+                                                <!-- セーブデータの控え（詳細設定で残し方と保存先を決めたときだけ出す） -->
                                                 <Expander x:Name="ExpSave" Tag="save" Header="セーブデータ" Margin="0,0,0,8" Visibility="Collapsed"
                                                           Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
                                                     <StackPanel Margin="4,4,0,0">

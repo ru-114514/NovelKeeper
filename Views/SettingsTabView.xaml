@@ -103,12 +103,12 @@
             <!-- セーブデータの控え -->
             <TextBlock Text="セーブデータの控え" FontSize="16" FontWeight="Bold" Margin="0,20,0,6" />
             <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="2,0,0,4"
-                       Text="オンにすると、詳細欄に「セーブデータ」の欄が出ます。セーブの場所を登録した作品は、遊び終わったときに自動で控えを残します（NovelKeeper が動いている間だけ）。元のセーブデータは書き換えません。" />
-            <WrapPanel>
-                <CheckBox x:Name="SaveBackupCheck" Content="セーブデータの控えを残す" Click="SaveBackupCheck_Click" VerticalAlignment="Center" />
-                <Button x:Name="SaveBackupChangeButton" Content="残し方と保存先を変える…" Click="SaveBackupChange_Click" Margin="14,0,0,0" />
-            </WrapPanel>
-            <TextBlock x:Name="SaveBackupInfo" TextWrapping="Wrap" Opacity="0.7" Margin="2,4,0,0" />
+                       Text="残し方と保存先を決めると、詳細欄に「セーブデータ」の欄が出て、手動で控えを取れます。チェックを付けると、セーブの場所を登録した作品は、遊び終わったときにも自動で控えを残します（NovelKeeper が動いている間だけ）。元のセーブデータは書き換えません。" />
+            <CheckBox x:Name="SaveBackupCheck" Content="遊び終わったときに、自動で控えを残す" Click="SaveBackupCheck_Click" />
+            <DockPanel Margin="0,4,0,0" HorizontalAlignment="Left">
+                <Button Content="残し方と保存先を設定…" Click="SaveBackupChange_Click" />
+                <TextBlock x:Name="SaveBackupInfo" TextWrapping="Wrap" Opacity="0.7" Margin="8,0,0,0" VerticalAlignment="Center" />
+            </DockPanel>
 
             <!-- 一覧の列 -->
             <TextBlock Text="一覧の列" FontSize="16" FontWeight="Bold" Margin="0,20,0,6" />

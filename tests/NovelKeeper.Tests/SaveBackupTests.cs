@@ -210,15 +210,29 @@ public class SaveBackupTests : IDisposable
         => Assert.Contains("ネットワーク", SaveBackup.CheckSource(path, _root));
 
     [Fact]
-    public void IsOn_NeedsBothModeAndFolder()
+    public void IsReady_NeedsBothModeAndFolder()
     {
-        Assert.False(SaveBackup.IsOn(new EgsConfig()));
-        Assert.False(SaveBackup.IsOn(new EgsConfig { SaveBackupMode = SaveBackupMode.Copy }));
-        Assert.False(SaveBackup.IsOn(new EgsConfig { SaveBackupDir = _root }));
-        Assert.False(SaveBackup.IsOn(new EgsConfig { SaveBackupDir = _root, SaveBackupMode = (SaveBackupMode)9 }));
-        Assert.True(SaveBackup.IsOn(new EgsConfig { SaveBackupDir = _root, SaveBackupMode = SaveBackupMode.PathOnly }));
+        Assert.False(SaveBackup.IsReady(new EgsConfig()));
+        Assert.False(SaveBackup.IsReady(new EgsConfig { SaveBackupMode = SaveBackupMode.Copy }));
+        Assert.False(SaveBackup.IsReady(new EgsConfig { SaveBackupDir = _root }));
+        Assert.False(SaveBackup.IsReady(new EgsConfig { SaveBackupDir = _root, SaveBackupMode = (SaveBackupMode)9 }));
+        Assert.True(SaveBackup.IsReady(new EgsConfig { SaveBackupDir = _root, SaveBackupMode = SaveBackupMode.PathOnly }));
         Assert.Contains(nameof(EgsConfig.SaveBackupMode), EgsConfig.KeptOnImport);
         Assert.Contains(nameof(EgsConfig.SaveBackupDir), EgsConfig.KeptOnImport);
+    }
+
+    /// <summary>自動の許可は、残し方・保存先とは別。許可していなくても手動では取れる</summary>
+    [Fact]
+    public void IsAuto_NeedsPermission_ButManualDoesNot()
+    {
+        var cfg = new EgsConfig { SaveBackupDir = _root, SaveBackupMode = SaveBackupMode.Copy };
+        Assert.True(SaveBackup.IsReady(cfg));
+        Assert.False(SaveBackup.IsAuto(cfg));
+        cfg.SaveBackupAuto = true;
+        Assert.True(SaveBackup.IsAuto(cfg));
+        cfg.SaveBackupDir = "";
+        Assert.False(SaveBackup.IsAuto(cfg));
+        Assert.Contains(nameof(EgsConfig.SaveBackupAuto), EgsConfig.KeptOnImport);
     }
 
     [Fact]

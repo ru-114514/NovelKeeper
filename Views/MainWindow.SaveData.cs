@@ -7,7 +7,7 @@ using static NovelKeeper.Views.ViewHelpers;
 namespace NovelKeeper.Views;
 
 /// <summary>
-/// 詳細欄の「セーブデータ」（詳細設定で控えをオンにしたときだけ出す）と、遊び終わったときの控え。
+/// 詳細欄の「セーブデータ」（詳細設定で残し方と保存先を決めたときだけ出す）と、遊び終わったときの控え。
 /// 場所の推測は SaveLocator、控えは SaveBackup に任せる
 /// </summary>
 public partial class MainWindow
@@ -15,7 +15,7 @@ public partial class MainWindow
     /// <summary>「セーブデータ」の欄を、選んでいる作品に合わせる</summary>
     private void ShowSaveSection(Game? g)
     {
-        ExpSave.Visibility = SaveBackup.IsOn(_cfg) ? Visibility.Visible : Visibility.Collapsed;
+        ExpSave.Visibility = SaveBackup.IsReady(_cfg) ? Visibility.Visible : Visibility.Collapsed;
         var has = !string.IsNullOrWhiteSpace(g?.SaveDir);
         SaveDirText.Text = has ? g!.SaveDir : "場所が登録されていません。「場所を探す…」で候補を出すか、「フォルダを選ぶ…」で指定してください。";
         SaveDirText.ToolTip = has ? g!.SaveDir : null;
@@ -116,7 +116,7 @@ public partial class MainWindow
     /// <summary>遊び終わったとき：登録してある作品の控えを取る。登録がなければ、できることを知らせるだけ</summary>
     private void BackupSaveAfterPlay(long gameId)
     {
-        if (!SaveBackup.IsOn(_cfg) || _db.Get(gameId) is not { } g) return;
+        if (!SaveBackup.IsAuto(_cfg) || _db.Get(gameId) is not { } g) return;
         if (string.IsNullOrWhiteSpace(g.SaveDir)) StatusText.Text += "　詳細欄の「セーブデータ」で場所を登録すると、控えを残せます";
         else _ = BackupSaveAsync(g);
     }

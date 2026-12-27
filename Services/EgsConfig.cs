@@ -272,7 +272,9 @@ public class EgsConfig
     /// <summary>自動バックアップの保存先フォルダ（空なら、アプリのフォルダの backups）</summary>
     public string AutoBackupDir { get; set; } = "";
 
-    /// <summary>セーブデータの控えの取り方（初期は Off）。SaveBackupDir も決まっているときだけ働く（SaveBackup.IsOn）</summary>
+    /// <summary>遊び終わったときに、セーブデータの控えを自動で残すか（初期はオフ。オフでも、残し方と保存先が決まっていれば手動で取れる）</summary>
+    public bool SaveBackupAuto { get; set; }
+    /// <summary>セーブデータの控えの取り方（初期は Off＝決めていない）。SaveBackupDir も決まっているときだけ控えを取れる（SaveBackup.IsReady）</summary>
     public SaveBackupMode SaveBackupMode { get; set; }
     /// <summary>セーブデータの控えの保存先フォルダ</summary>
     public string SaveBackupDir { get; set; } = "";
@@ -445,7 +447,7 @@ public class EgsConfig
         nameof(ClearDateField), nameof(ClearDateFormat), nameof(ClearDateYearField), nameof(ClearDateMonthField), nameof(ClearDateDayField),
         nameof(ScoreColumn), nameof(ScoreField), nameof(ReviewFields), nameof(GamePageUrl),
         nameof(AutoBackupDir), nameof(PostBackImage), nameof(GameFolders), nameof(ShortcutFolders),
-        nameof(AlwaysRunAsAdmin), nameof(AutoStart), nameof(SaveBackupMode), nameof(SaveBackupDir),
+        nameof(AlwaysRunAsAdmin), nameof(AutoStart), nameof(SaveBackupAuto), nameof(SaveBackupMode), nameof(SaveBackupDir),
         // この版が知らない設定は、中身を確かめられないので、バックアップからは取り込まない
         nameof(ExtraFields),
     };

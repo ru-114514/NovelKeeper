@@ -114,37 +114,40 @@ public partial class SettingsTabView : UserControl
 
     private void ShowSaveBackup()
     {
-        var on = SaveBackup.IsOn(_cfg);
-        SaveBackupCheck.IsChecked = on;
-        SaveBackupChangeButton.IsEnabled = on;
-        SaveBackupInfo.Text = !on ? "オンにするときに、残し方と保存先のフォルダを選びます。"
+        SaveBackupCheck.IsChecked = SaveBackup.IsAuto(_cfg);
+        SaveBackupInfo.Text = !SaveBackup.IsReady(_cfg) ? "まだ設定していません"
             : $"{(_cfg.SaveBackupMode == SaveBackupMode.Copy ? "複製する" : "場所だけを残す")}　／　保存先：{_cfg.SaveBackupDir}";
     }
 
+    /// <summary>☑は、自動で残すことの許可だけ。残し方と保存先が決まっていなければ、先に選んでもらう（やめたら☑も付けない）</summary>
     private void SaveBackupCheck_Click(object sender, RoutedEventArgs e)
     {
-        if (SaveBackupCheck.IsChecked == true) SetUpSaveBackup();
-        else SaveSaveBackup(SaveBackupMode.Off, _cfg.SaveBackupDir); // これまでの控えと、作品ごとの場所の登録は残す
+        var auto = SaveBackupCheck.IsChecked == true;
+        if (auto && !SaveBackup.IsReady(_cfg) && !SetUpSaveBackup())
+        {
+            ShowSaveBackup();
+            return;
+        }
+        _cfg.SaveBackupAuto = auto;
+        _cfg.Save();
+        ShowSaveBackup();
+        _host.SetStatus(auto ? "遊び終わったときに、セーブデータの控えを自動で残します" : "セーブデータの控えを自動で残すのをやめました（詳細欄から手動で取れます）");
     }
 
     private void SaveBackupChange_Click(object sender, RoutedEventArgs e) => SetUpSaveBackup();
 
-    /// <summary>残し方と保存先を選んでもらう。やめたときは、元の設定のまま</summary>
-    private void SetUpSaveBackup()
+    /// <summary>残し方と保存先を選んでもらう。決めたら true。やめたときは、元の設定のまま</summary>
+    private bool SetUpSaveBackup()
     {
         var dialog = new SaveBackupSetupWindow(_host.Window, _cfg.SaveBackupMode, _cfg.SaveBackupDir);
-        if (dialog.ShowDialog() == true) SaveSaveBackup(dialog.Mode, dialog.Folder);
-        else ShowSaveBackup();
-    }
-
-    private void SaveSaveBackup(SaveBackupMode mode, string folder)
-    {
-        _cfg.SaveBackupMode = mode;
-        _cfg.SaveBackupDir = folder;
+        if (dialog.ShowDialog() != true) return false;
+        _cfg.SaveBackupMode = dialog.Mode;
+        _cfg.SaveBackupDir = dialog.Folder;
         _cfg.Save();
         ShowSaveBackup();
         _host.RefreshSaveSection();
-        _host.SetStatus(mode == SaveBackupMode.Off ? "セーブデータの控えをやめました（これまでの控えは残しています）" : "セーブデータの控えの設定を保存しました");
+        _host.SetStatus("セーブデータの控えの残し方と保存先を保存しました");
+        return true;
     }
 
     private void ClearAdmin_Click(object sender, RoutedEventArgs e)

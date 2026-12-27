@@ -5,7 +5,7 @@ using NovelKeeper.Models;
 
 namespace NovelKeeper.Services;
 
-/// <summary>セーブデータの控えの取り方（初期は Off。オンにするときに、保存先と一緒に必ず選んでもらう）</summary>
+/// <summary>セーブデータの控えの取り方（初期は Off＝決めていない。保存先と一緒に必ず選んでもらう）</summary>
 public enum SaveBackupMode { Off = 0, Copy = 1, PathOnly = 2 }
 
 public enum SaveBackupKind { Copied, Unchanged, PathSaved, TooLarge, Failed }
@@ -33,8 +33,11 @@ public static class SaveBackup
     private static readonly Regex Reserved = new(@"^(CON|PRN|AUX|NUL|COM\d|LPT\d)(\..*)?$", RegexOptions.IgnoreCase);
     private static readonly object Gate = new(); // 続けて終わったゲームの控えが、重ならないように
 
-    /// <summary>控えを使う設定か（取り方と保存先の両方が決まっているときだけ）</summary>
-    public static bool IsOn(EgsConfig cfg) =>
+    /// <summary>遊び終わったときに自動で控えを残すか（許可していて、取り方と保存先も決まっているとき）</summary>
+    public static bool IsAuto(EgsConfig cfg) => cfg.SaveBackupAuto && IsReady(cfg);
+
+    /// <summary>控えを取れる設定か（取り方と保存先の両方が決まっているとき。自動の許可がなくても、手動で取れる）</summary>
+    public static bool IsReady(EgsConfig cfg) =>
         cfg.SaveBackupMode is SaveBackupMode.Copy or SaveBackupMode.PathOnly && !string.IsNullOrWhiteSpace(cfg.SaveBackupDir);
 
     // ================================================================
