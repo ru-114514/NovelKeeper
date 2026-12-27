@@ -62,6 +62,9 @@ public sealed class PlayTimeTracker : IDisposable
     internal static bool NeedsAdmin(bool always, bool gameFlag, bool once, bool isUrl) =>
         !isUrl && (always || gameFlag || once);
 
+    /// <summary>起動の設定に問題がある失敗か（一覧で赤く示す）</summary>
+    internal static bool IsLaunchError(Exception ex) => ex is not AlreadyRunningException;
+
     /// <summary>
     /// ゲームを起動する（計測は常駐の監視が自動で行う）。
     /// 管理者権限の確認画面で「いいえ」が選ばれたときは、起動せず false を返す
@@ -71,7 +74,7 @@ public sealed class PlayTimeTracker : IDisposable
         if (string.IsNullOrWhiteSpace(game.ExePath))
             throw new InvalidOperationException("実行ファイルが設定されていません。");
         if (IsRunning(game.Id))
-            throw new InvalidOperationException("この作品はすでに起動中です。");
+            throw new AlreadyRunningException();
 
         var isUrl = ShortcutResolver.IsUrl(game.ExePath);
         if (!isUrl && !File.Exists(game.ExePath))
@@ -182,3 +185,6 @@ public sealed class PlayTimeTracker : IDisposable
         }
     }
 }
+
+/// <summary>すでに起動中の作品を、もう一度起動しようとした（起動の設定に問題があるわけではない）</summary>
+public sealed class AlreadyRunningException() : InvalidOperationException("この作品はすでに起動中です。");

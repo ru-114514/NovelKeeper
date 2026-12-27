@@ -48,7 +48,7 @@ public class Database : ISessionStore
     /// DB の形の版（PRAGMA user_version に入れる）。列やテーブルを足したら1つ上げて、Initialize に足す。
     /// 0 は版を入れる前の DB（古い版のアプリで作ったもの・取り込んだバックアップ）で、そのときは下の手順をすべて行う
     /// </summary>
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     /// <summary>DB を今の形にする（最新の形なら何もしない。どの手順も、すでに済んでいれば何もしない）</summary>
     private void Initialize()
@@ -97,6 +97,7 @@ public class Database : ISessionStore
         AddColumnIfMissing(conn, tx, "games", "review_pending", "TEXT"); // まだ批評空間に反映していない項目（カンマ区切り）
         AddColumnIfMissing(conn, tx, "games", "price", "INTEGER");       // 購入額（円。ツールだけに保存）
         AddColumnIfMissing(conn, tx, "games", "run_as_admin", "INTEGER NOT NULL DEFAULT 0"); // 1 = 管理者権限で起動する
+        AddColumnIfMissing(conn, tx, "games", "launch_error", "TEXT");  // 前回、起動できなかったファイル
         AddColumnIfMissing(conn, tx, "sessions", "manual", "INTEGER NOT NULL DEFAULT 0"); // 1 = 補正画面で追加・編集した記録
 
         // 起動するもの（1作品に複数）
@@ -164,6 +165,7 @@ public class Database : ISessionStore
                 MonitorProcess = Str(r["monitor_process"]),
                 InstallDir = Str(r["install_dir"]),
                 RunAsAdmin = Convert.ToInt32(r["run_as_admin"]) != 0,
+                LaunchErrorPath = Str(r["launch_error"]),
                 Status =(GameStatus)Convert.ToInt32(r["status"]),
                 ClearDate = ParseDate(Str(r["clear_date"]), DateFormat),
                 EgsPlayed = Convert.ToInt32(r["egs_played"]) != 0,
@@ -435,6 +437,16 @@ public class Database : ISessionStore
                 UpdateTarget(conn, tx, t);
             }
         }
+    }
+
+    /// <summary>起動できなかったファイルを覚える（起動できたら null で消す）</summary>
+    public void SetLaunchError(long id, string? path)
+    {
+        using var conn = Open();
+        using var cmd = Command(conn, null, "UPDATE games SET launch_error = $path WHERE id = $id");
+        cmd.Parameters.AddWithValue("$path", Db(path));
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
     }
 
     /// <summary>管理者権限で起動する印を、すべての作品から外す。外した件数を返す</summary>

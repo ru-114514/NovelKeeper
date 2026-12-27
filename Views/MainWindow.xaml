@@ -37,21 +37,25 @@
                         <StackPanel x:Name="ToolItems" Grid.Column="2" Orientation="Horizontal" ClipToBounds="True">
                             <Button Content="作品を追加" Tag="&#xE710;" ContentTemplate="{StaticResource IconLabel}" Click="AddGame_Click" />
                             <Button x:Name="SyncButtonTop" Content="批評空間と同期" Tag="&#xE895;" ContentTemplate="{StaticResource IconLabel}" Click="Sync_Click" />
+                            <!-- 線で区切って、遊ぶ作品を選ぶための2つ -->
+                            <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="8,6,8,6" />
                             <Button Content="次の1本…" Tag="&#xE8B1;" ContentTemplate="{StaticResource IconLabel}" Click="NextPick_Click"
                                     ToolTip="批評空間の中央値・POV・タグ・ジャンルで、未プレイ・プレイ中の作品を絞り込み、次に遊ぶ1本を選びます" />
                             <Button Content="放置作品の見直し…" Tag="&#xE81C;" ContentTemplate="{StaticResource IconLabel}" Click="StaleReview_Click"
                                     ToolTip="長く遊んでいないプレイ中の作品や、手つかずの未プレイ作品を、継続・特例・中断に振り分けます" />
-                            <Button x:Name="DetailToggleButton" Content="詳細欄を隠す" Click="ToggleDetail_Click" />
                         </StackPanel>
                         <!-- 入りきらないボタンはここから選ぶ（ほかのボタンと同じ文字の大きさ） -->
                         <Button x:Name="MoreButton" Grid.Column="3" Content="▼" Click="MoreButton_Click"
                                 ToolTip="入りきらない操作を表示します" Visibility="Collapsed" />
-                        <!-- 一覧の見せ方の切り替え（いつも見える。MainWindow.Package.cs） -->
+                        <!-- 画面の見せ方（いつも見える）：一覧の切り替え（MainWindow.Package.cs）と、線で区切って、詳細欄の表示・非表示 -->
                         <StackPanel x:Name="ViewSwitch" Grid.Column="4" Orientation="Horizontal" Margin="6,0,0,0">
+                            <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="8,6,8,6" />
                             <RadioButton x:Name="TableViewButton" Content="一覧表示" Tag="&#xE8FD;" ContentTemplate="{StaticResource IconRadioLabel}" Style="{StaticResource FilterButton}" GroupName="ListView" IsChecked="True"
                                          ToolTip="作品を、文字の一覧（表）で並べます" />
                             <RadioButton x:Name="PackageViewButton" Content="画像表示" Tag="&#xE8B9;" ContentTemplate="{StaticResource IconRadioLabel}" Style="{StaticResource FilterButton}" GroupName="ListView"
                                          ToolTip="作品を、パッケージの画像で並べます" />
+                            <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="8,6,8,6" />
+                            <Button x:Name="DetailToggleButton" Content="詳細欄を隠す" Click="ToggleDetail_Click" Margin="2" />
                         </StackPanel>
                     </Grid>
 
@@ -188,33 +192,32 @@
                                                         </Grid.ColumnDefinitions>
                                                         <Border Padding="4,1" CornerRadius="3" BorderThickness="1" ToolTip="{Binding LaunchTip}">
                                                             <Border.Style>
-                                                                <!-- 設定済みは緑、管理者権限で起動する作品は紫、未設定は黄（プレイ中なのに未設定なら濃い黄） -->
+                                                                <!-- 設定済は緑、未設定は黄、前回起動できなかった作品は赤 -->
                                                                 <Style TargetType="Border">
                                                                     <Setter Property="BorderBrush" Value="{StaticResource LaunchSetBorder}" />
                                                                     <Setter Property="Background" Value="{StaticResource LaunchSetFill}" />
                                                                     <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding RunsAsAdmin}" Value="True">
-                                                                            <Setter Property="BorderBrush" Value="{StaticResource LaunchAdminBorder}" />
-                                                                            <Setter Property="Background" Value="{StaticResource LaunchAdminFill}" />
+                                                                        <DataTrigger Binding="{Binding IsLaunchFailed}" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource AttentionFill}" />
+                                                                            <Setter Property="Background" Value="{StaticResource AttentionFill}" />
+                                                                            <Setter Property="TextElement.Foreground" Value="White" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding IsLaunchUnset}" Value="True">
                                                                             <Setter Property="BorderBrush" Value="{StaticResource LaunchUnsetBorder}" />
                                                                             <Setter Property="Background" Value="{StaticResource LaunchUnsetFill}" />
                                                                         </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding NeedsLaunchSetup}" Value="True">
-                                                                            <Setter Property="BorderBrush" Value="{StaticResource LaunchUnsetBorder}" />
-                                                                            <Setter Property="Background" Value="{StaticResource NeedsSetupFill}" />
-                                                                        </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Border.Style>
                                                             <DockPanel>
-                                                                <!-- 設定済み：▶。管理者権限で起動する作品には盾の印 -->
+                                                                <!-- 設定済：▶、起動エラー：！。管理者権限で起動する作品には盾の印 -->
                                                                 <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,5,0"
-                                                                           Visibility="{Binding IsLaunchSet, Converter={StaticResource BoolToVisible}}" />
+                                                                           Visibility="{Binding IsLaunchReady, Converter={StaticResource BoolToVisible}}" />
+                                                                <TextBlock Text="&#xE783;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                                           Visibility="{Binding IsLaunchFailed, Converter={StaticResource BoolToVisible}}" />
                                                                 <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,5,0"
                                                                            Visibility="{Binding RunsAsAdmin, Converter={StaticResource BoolToVisible}}" />
-                                                                <!-- 「設定済み」「未設定」。起動ファイルが2つ以上ある作品は、選んでいるものの名前 -->
+                                                                <!-- 「設定済」「未設定」「起動エラー」。どのファイルを使うかは、マウスを乗せると出る -->
                                                                 <TextBlock Text="{Binding LaunchStateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                                             </DockPanel>
                                                         </Border>

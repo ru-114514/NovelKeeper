@@ -209,8 +209,17 @@ public class Game
     /// <summary>実行ファイルが未設定か（一覧の「起動設定」欄で使う）</summary>
     public bool IsLaunchUnset => string.IsNullOrWhiteSpace(ExePath);
     public bool IsLaunchSet => !IsLaunchUnset;
-    /// <summary>一覧の「起動設定」欄の文字。色だけに頼らず、設定済みか未設定かを言葉でも出す（起動ファイルが2つ以上ある作品は、どれを使うか見分けられるように名前）</summary>
-    public string LaunchStateText => IsLaunchUnset ? "未設定" : Targets.Count >= 2 ? LaunchText : "設定済み";
+    /// <summary>前回、起動できなかったファイル（起動できたら空にする）。別のファイルを選び直したときは、数えない</summary>
+    public string? LaunchErrorPath { get; set; }
+
+    /// <summary>今の起動設定で、前回起動できなかったか</summary>
+    public bool IsLaunchFailed => IsLaunchSet && string.Equals(LaunchErrorPath, ExePath, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>起動設定があって、起動エラーも出ていないか</summary>
+    public bool IsLaunchReady => IsLaunchSet && !IsLaunchFailed;
+
+    /// <summary>一覧の「起動設定」欄の文字。色だけに頼らず、言葉でも見分けられるようにする</summary>
+    public string LaunchStateText => IsLaunchUnset ? "未設定" : IsLaunchFailed ? "起動エラー" : "設定済";
 
     /// <summary>設定の「すべての作品を常に管理者権限で起動する」（一覧の盾の印用。画面側が設定と同じ値にそろえる）</summary>
     public static bool AlwaysRunAsAdmin { get; set; }
@@ -228,6 +237,7 @@ public class Game
     /// <summary>一覧の「起動設定」欄にマウスを合わせたときの説明</summary>
     public string LaunchTip =>
         IsLaunchUnset ? "ゲーム起動設定で自動設定できない場合、\nショートカットアイコンをこの行にドロップすることで設定可能。"
+        : IsLaunchFailed ? $"{LaunchText}\n前回、起動できませんでした。\nダブルクリックでもう一度起動。右の ▼ で起動ファイル変更可能。\n起動できるか、別のファイルを選ぶと、赤い表示は消えます。"
         : RunsAsAdmin ? $"{LaunchText}\n管理者権限で起動。\n※ユーザーアカウント制御画面で「はい」を選択。\n※右クリックで権限設定変更可能。"
         : $"{LaunchText}\n通常権限で起動。\nダブルクリックで起動。右の ▼ で起動ファイル変更可能。";
 

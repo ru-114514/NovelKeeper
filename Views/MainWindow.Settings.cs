@@ -26,8 +26,8 @@ public partial class MainWindow
         var available = ToolBarRoot.ActualWidth;
         if (available <= 0) return;
 
-        // 起動と検索欄は隠さない。検索欄の幅は、画面の幅に合わせて 160〜320
-        SearchPanel.Width = Math.Clamp(available * 0.22, 160, 320);
+        // 起動と検索欄は隠さない。検索欄の幅は、画面の幅に合わせて 110〜320
+        SearchPanel.Width = available < 700 ? 110 : Math.Clamp(available * 0.22, 160, 320);
         SearchPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         LaunchButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         ViewSwitch.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -61,6 +61,9 @@ public partial class MainWindow
             if (overflow || used > available) overflow = true;
             items[i].Visibility = overflow ? Visibility.Collapsed : Visibility.Visible;
         }
+        // 区切りの線は、すぐ右のボタンが隠れたら一緒に隠す
+        for (var i = 0; i + 1 < items.Count; i++)
+            if (items[i] is Border && items[i + 1].Visibility != Visibility.Visible) items[i].Visibility = Visibility.Collapsed;
     }
 
     /// <summary>▼：隠れているボタンをメニューで表示する</summary>

@@ -139,15 +139,31 @@ public class ListQueryTests
     // ---------------- 一覧の表示 ----------------
 
     [Fact]
-    public void LaunchStateText_TellsSetOrUnset_AndNameWhenSeveral()
+    public void LaunchStateText_IsSetUnsetOrError()
     {
-        Assert.Equal("未設定", new Game().LaunchStateText);
-        var g = new Game { ExePath = @"D:\g\a.exe", Targets = { new LaunchTarget { Path = @"D:\g\a.exe", Label = "本編" } } };
-        Assert.Equal("設定済み", g.LaunchStateText);
-        g.Targets.Add(new LaunchTarget { Path = @"D:\g\b.exe", Label = "続編" });
-        Assert.Equal("本編", g.LaunchStateText);
+        var g = new Game();
+        Assert.Equal("未設定", g.LaunchStateText);
+        g.ExePath = @"D:\g\a.exe";
+        Assert.Equal("設定済", g.LaunchStateText);
+        g.Targets.AddRange([new LaunchTarget { Path = @"D:\g\a.exe", Label = "本編" }, new LaunchTarget { Path = @"D:\g\b.exe", Label = "続編" }]);
+        Assert.Equal("設定済", g.LaunchStateText); // 起動ファイルがいくつあっても同じ言葉
+        g.LaunchErrorPath = @"D:\g\a.exe";
+        Assert.Equal("起動エラー", g.LaunchStateText);
+        Assert.True(g.IsLaunchFailed && !g.IsLaunchReady);
+        g.ExePath = @"D:\g\b.exe"; // 起動するものを選び直したら、赤は消える
+        Assert.Equal("設定済", g.LaunchStateText);
         g.ExePath = null;
         Assert.Equal("未設定", g.LaunchStateText);
+        Assert.False(g.IsLaunchFailed || g.IsLaunchReady);
+    }
+
+    [Fact]
+    public void LaunchError_ExcludesAlreadyRunning()
+    {
+        // すでに起動中と断っただけなら、起動の設定に問題はない
+        Assert.False(PlayTimeTracker.IsLaunchError(new AlreadyRunningException()));
+        Assert.True(PlayTimeTracker.IsLaunchError(new InvalidOperationException("実行ファイルが見つかりません。")));
+        Assert.True(PlayTimeTracker.IsLaunchError(new System.ComponentModel.Win32Exception(5)));
     }
 
     [Fact]

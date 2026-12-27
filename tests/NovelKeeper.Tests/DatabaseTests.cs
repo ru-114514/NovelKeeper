@@ -40,6 +40,31 @@ public sealed class DatabaseTests : IDisposable
         Assert.Equal(2, db.GetAll().Count);
     }
 
+    [Fact]
+    public void LaunchError_IsKept_AndNotTouchedByUpdate()
+    {
+        var db = NewDb(out var path);
+        var g = new Game { Title = "A", ExePath = @"D:\g\a.exe" };
+        db.Insert(g);
+        db.SetLaunchError(g.Id, g.ExePath);
+        db.Update(g); // ほかの項目を保存しても、起動エラーの記録は変わらない
+        Assert.True(new Database(path).Get(g.Id)!.IsLaunchFailed);
+        db.SetLaunchError(g.Id, null);
+        Assert.False(db.Get(g.Id)!.IsLaunchFailed);
+    }
+
+    [Fact]
+    public void DatabaseOfVersion1_GetsTheLaunchErrorColumn()
+    {
+        var db = NewDb(out var path);
+        db.Insert(new Game { Title = "A", ExePath = @"D:\g\a.exe" });
+        Scalar(path, "ALTER TABLE games DROP COLUMN launch_error; PRAGMA user_version = 1; SELECT 1");
+        var g = new Database(path).GetAll().Single();
+        Assert.False(g.IsLaunchFailed);
+        new Database(path).SetLaunchError(g.Id, g.ExePath);
+        Assert.True(new Database(path).Get(g.Id)!.IsLaunchFailed);
+    }
+
     private static long Scalar(string path, string sql)
     {
         using var c = new SqliteConnection($"Data Source={path}");
@@ -72,7 +97,7 @@ public sealed class DatabaseTests : IDisposable
         var db = new Database(path);
         var g = Assert.Single(db.GetAll());
         Assert.Equal(@"C:\a.exe", Assert.Single(g.Targets).Path); // 以前の「実行ファイル1つ」の設定が、起動するものに移る
-        Assert.Equal(1, Scalar(path, "PRAGMA user_version"));
+        Assert.Equal(2, Scalar(path, "PRAGMA user_version"));
 
         // 移したあとは、開き直しても作り変えない（外した起動先が、また足されることはない）
         db.DeleteTarget(g.Targets[0].Id);

@@ -2,15 +2,12 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- 一覧画面で使う色と、共通の見た目。強調色（青）は App.xaml.cs の ApplyTheme で決める -->
 
-    <!-- 一覧の「起動設定」欄：設定済み（緑）・管理者権限で起動（紫）・未設定（黄。プレイ中なのに未設定の作品は濃い黄） -->
+    <!-- 一覧の「起動設定」欄：設定済（緑）・未設定（黄）。起動エラーは、「要対応」と同じ濃い赤（選んだ行の青と混ざらないように、透かさない） -->
     <SolidColorBrush x:Key="LaunchSetBorder" Color="#3FC456" />
     <SolidColorBrush x:Key="LaunchSetFill" Color="#333FC456" />
-    <SolidColorBrush x:Key="LaunchAdminBorder" Color="#9B59D0" />
-    <SolidColorBrush x:Key="LaunchAdminFill" Color="#339B59D0" />
     <SolidColorBrush x:Key="LaunchUnsetBorder" Color="#E0A000" />
-    <SolidColorBrush x:Key="LaunchUnsetFill" Color="#1FE0A000" />
-    <SolidColorBrush x:Key="NeedsSetupFill" Color="#80E0A000" />
-    <!-- 「要対応」のボタン（1本以上あるとき。文字は白） -->
+    <SolidColorBrush x:Key="LaunchUnsetFill" Color="#33E0A000" />
+    <!-- 「要対応」のボタン（1本以上あるとき）と、起動エラー。文字は白 -->
     <SolidColorBrush x:Key="AttentionFill" Color="#C93A32" />
     <SolidColorBrush x:Key="AttentionHover" Color="#B02F28" />
     <!-- 得点の採点し直しなど、確かめてほしい所（赤） -->

@@ -293,13 +293,28 @@ public partial class MainWindow
                 StatusText.Text = $"管理者権限の確認で「いいえ」が選ばれたため、起動しませんでした：{g.Title}";
                 return;
             }
+            MarkLaunchError(g, null);
             var admin = PlayTimeTracker.NeedsAdmin(_cfg.AlwaysRunAsAdmin, g.RunAsAdmin, once, ShortcutResolver.IsUrl(g.ExePath ?? ""));
             StatusText.Text = $"{(admin ? "管理者権限で" : "")}起動しました：{g.Title}（ゲームが動き出すと、自動でプレイ時間の計測を始めます）";
         }
         catch (Exception ex)
         {
+            Log.Warn("起動できませんでした", ex);
+            if (PlayTimeTracker.IsLaunchError(ex)) MarkLaunchError(g, g.ExePath);
             MessageBox.Show(ex.Message, "起動できません", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>起動できなかったファイルを覚えて、一覧の「起動設定」欄を赤くする（path が null なら消す）</summary>
+    private void MarkLaunchError(Game g, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) path = null; // 起動設定がないだけなら、エラーではない
+        if (g.LaunchErrorPath == path) return;
+        try { _db.SetLaunchError(g.Id, path); }
+        catch (Exception ex) { Log.Warn("起動エラーの記録を保存できませんでした", ex); } // 起動そのものの成否は変えない
+        foreach (var same in _allGames.Where(x => x.Id == g.Id)) same.LaunchErrorPath = path;
+        g.LaunchErrorPath = path;
+        GameGrid.Items.Refresh();
     }
 
     /// <summary>右クリックの「管理者権限で起動」。この作品で初めて選んだときは、説明と「今後は確認しない」の選択を出す</summary>
