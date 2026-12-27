@@ -9,8 +9,33 @@ public static class AppPaths
 
     public static string Dir { get; } = CreateDir();
 
+    /// <summary>
+    /// 開発版で、確認用のデータの置き場所を使っているか（Debug のビルドで、環境変数 NOVELKEEPER_DEV_DATA を指定したとき）。
+    /// 普段使いのデータに触れずに画面を確かめるため。配布版（Release）では、いつも false
+    /// </summary>
+    internal static bool IsDevDir => DevDirFromEnvironment() != null;
+
+    /// <summary>確認用の置き場所として使える指定か（ドライブからの絶対パスだけ）。使えなければ null</summary>
+    internal static string? DevDir(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && Path.IsPathFullyQualified(value) ? value : null;
+
+    private static string? DevDirFromEnvironment()
+    {
+#if DEBUG
+        return DevDir(Environment.GetEnvironmentVariable("NOVELKEEPER_DEV_DATA"));
+#else
+        return null;
+#endif
+    }
+
     private static string CreateDir()
     {
+        if (DevDirFromEnvironment() is string dev)
+        {
+            Directory.CreateDirectory(dev);
+            return dev;
+        }
+
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var dir = Path.Combine(appData, AppFolderName);
         var oldDir = Path.Combine(appData, OldFolderName);

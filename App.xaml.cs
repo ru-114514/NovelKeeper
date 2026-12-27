@@ -18,7 +18,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // 二重起動するとプレイ時間を二重に数えてしまうので、1つだけ起動できるようにする
-        _singleInstance = new Mutex(true, "NovelKeeper_SingleInstance", out var createdNew);
+        _singleInstance = new Mutex(true, AppPaths.IsDevDir ? "NovelKeeper_SingleInstance_Dev" : "NovelKeeper_SingleInstance", out var createdNew);
         if (!createdNew)
         {
             MessageBox.Show("すでに起動しています。\nタスクバー右下（通知領域）のアイコンから開いてください。",
@@ -47,7 +47,9 @@ public partial class App : Application
         HideTextBoxClearButton();
 
         // 自動起動の登録を、今の exe の場所で登録し直す（exe を移動した・名前が変わった場合に備えて）
-        try { AutoStart.Set(Config.AutoStart); } catch (Exception ex) { Log.Warn("自動起動の登録に失敗", ex); } // 失敗しても起動は続ける
+        // 確認用のデータで動かしている開発版では、普段使いの登録を書き換えないよう、何もしない
+        if (!AppPaths.IsDevDir)
+            try { AutoStart.Set(Config.AutoStart); } catch (Exception ex) { Log.Warn("自動起動の登録に失敗", ex); } // 失敗しても起動は続ける
     }
 
     /// <summary>
