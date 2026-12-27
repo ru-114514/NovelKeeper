@@ -7,7 +7,7 @@ namespace NovelKeeper.Views;
 
 /// <summary>
 /// セール情報タブの「検索した作品」：検索欄が空のときに出す一覧。詳しい表示も、保存してある記録から出す（通信しない）。
-/// 通信するのは「すべて確認し直す」を押したときだけ。並び・最安値などの判断は SaleHistory に任せる
+/// 通信するのは「更新」を押したときだけ。並び・最安値などの判断は SaleHistory に任せる
 /// </summary>
 public partial class SaleTabView
 {

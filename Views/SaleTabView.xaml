@@ -24,10 +24,10 @@
                 <TextBlock x:Name="HistoryTitle" FontWeight="Bold" Margin="0,0,0,4" />
                 <TextBlock x:Name="HistoryEmpty" Opacity="0.7" TextWrapping="Wrap" Text="まだありません。作品を検索して選ぶと、ここに残ります。" />
                 <WrapPanel x:Name="HistoryButtons" Margin="0,0,0,6">
-                    <Button x:Name="HistoryRefreshButton" Content="すべて確認し直す" Click="HistoryRefresh_Click" ToolTip="一覧の作品の今のセールを、批評空間でまとめて確認します" />
+                    <Button x:Name="HistoryRefreshButton" Content="更新" Style="{DynamicResource AccentButtonStyle}" MinWidth="80" Click="HistoryRefresh_Click" ToolTip="一覧の作品の今のセールを、批評空間でまとめて確認します" />
                     <Button x:Name="HistoryOpenButton" Content="詳しく見る" Click="HistoryOpen_Click" IsEnabled="False" ToolTip="保存してある内容を表示します（ダブルクリックでも開けます）" />
                     <Button x:Name="HistoryDeleteButton" Content="一覧から削除" Click="HistoryDelete_Click" IsEnabled="False" ToolTip="選んだ作品を、この一覧から外します（Delete キーでも外せます）" />
-                    <TextBlock Text="新しく始まったセールは、確認し直すと反映します。" FontSize="12" Opacity="0.7" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <TextBlock Text="新しく始まったセールは、「更新」を押すと反映します。" FontSize="12" Opacity="0.7" VerticalAlignment="Center" Margin="8,0,0,0" />
                 </WrapPanel>
                 <DataGrid x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                           SelectionMode="Extended" MaxHeight="620" HorizontalAlignment="Stretch" AutomationProperties.Name="検索した作品"

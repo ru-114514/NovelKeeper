@@ -10,7 +10,7 @@ namespace NovelKeeper.Views;
 /// <summary>
 /// 「セール情報」タブ：作品名で検索して1作品を選ぶと、批評空間に記録された FANZA・DLsite のセールを、
 /// 判定（ランク）・まとめ・グラフ・年ごとの回数・一覧で見せる。計算はすべて SaleStats に任せる。
-/// 通信は「検索」「作品を選んだとき」「すべて確認し直す」だけ（裏では通信しない）。
+/// 通信は「検索」「作品を選んだとき」「更新」だけ（裏では通信しない）。
 /// 選んだ作品は残しておき、検索欄が空のときに「検索した作品」として一覧にする（SaleTabView.History.cs）
 /// </summary>
 public partial class SaleTabView : UserControl
