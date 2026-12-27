@@ -357,10 +357,13 @@ public partial class MainWindow : Window
         RememberMainBounds();
         if (_exiting || !_cfg.CloseToTray)
         {
-            if (!ConfirmLeaveDetail(_sessionEnding ? DetailTrigger.SessionEnding : DetailTrigger.ExitApp))
+            if (DetailEditRules.Decide(_sessionEnding ? DetailTrigger.SessionEnding : DetailTrigger.ExitApp, DetailDirty) == DetailAction.Ask)
             {
+                // 保存していない変更がある：いったん閉じるのをやめて、あとで聞く。
+                // 閉じる処理の中で画面を出したり保存に失敗したりすると、例外になり、聞かないまま閉じてしまう
                 e.Cancel = true;
-                _exiting = false; // 「戻る」：終了をやめて、計測も続ける
+                _exiting = false;
+                Dispatcher.InvokeAsync(ExitApp);
                 return;
             }
             _exiting = true; // 本当に閉じる（Closed で計測中の記録を保存する）
@@ -421,11 +424,13 @@ public partial class MainWindow : Window
         SummaryView.ApplySummaryLayout();
     }
 
+    /// <summary>アプリを終了する。詳細欄に保存していない変更があれば、閉じ始める前に聞く（「戻る」なら終了をやめて、計測も続ける）</summary>
     private void ExitApp()
     {
+        if (!ConfirmLeaveDetail(_sessionEnding ? DetailTrigger.SessionEnding : DetailTrigger.ExitApp)) return;
         _exiting = true;
         Close();
-        if (!_exiting) return; // 未保存の確認で「戻る」が選ばれた
+        if (!_exiting) return; // 閉じるのをやめた
         Application.Current.Shutdown();
     }
 

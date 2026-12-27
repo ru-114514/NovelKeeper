@@ -62,7 +62,7 @@ public partial class MainWindow
 
     /// <summary>基準を保存すると詳細欄を読み直すので、未保存の変更があれば破棄してよいか聞く</summary>
     private bool ConfirmDiscardDetailForCriteria() =>
-        !(DetailDirty && ScoreItemSettings.Enabled) ||
+        !DetailDirty ||
         MessageBox.Show(this, "詳細欄に、保存していない変更があります。\n基準を保存すると、その変更は破棄されます。続けますか？",
             "未保存の変更", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 

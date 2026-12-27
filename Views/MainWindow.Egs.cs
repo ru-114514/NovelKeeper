@@ -149,8 +149,7 @@ public partial class MainWindow
 
         g.PendingReview.Clear();
         _db.UpdateSyncState(g);
-        DropDetailEdits();
-        Reload();
+        Reload(); // 詳細欄に書きかけの内容は残す（捨てるのは、未反映の印だけ）
         StatusText.Text = $"未反映の変更を破棄しました：{g.Title}（「批評空間と同期」で、批評空間の内容を取り込めます）";
     }
 
