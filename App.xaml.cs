@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using NovelKeeper.Services;
 
@@ -148,6 +149,13 @@ public partial class App : Application
     /// </summary>
     public static void ApplyTheme(string theme)
     {
+        // 強調色は、Windows の設定に合わせず青で固定する（ダークでは明るい青、ライトでは濃い青）
+        var (forDark, forLight) = (Color.FromRgb(0x4C, 0x8D, 0xFF), Color.FromRgb(0x1F, 0x5F, 0xD0));
+        foreach (var key in new[] { SystemColors.AccentColorKey, SystemColors.AccentColorLight1Key, SystemColors.AccentColorLight2Key, SystemColors.AccentColorLight3Key })
+            Current.Resources[key] = forDark;
+        foreach (var key in new[] { SystemColors.AccentColorDark1Key, SystemColors.AccentColorDark2Key, SystemColors.AccentColorDark3Key })
+            Current.Resources[key] = forLight;
+
         Current.ThemeMode = theme switch
         {
             "Light" => ThemeMode.Light,
@@ -161,6 +169,14 @@ public partial class App : Application
         var style = new Style(typeof(Button), baseStyle);
         style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(2)));
         Current.Resources[typeof(Button)] = style;
+
+        // 使えない状態の表が、ダークでも真っ白にならないようにする
+        Current.Resources.Remove(typeof(DataGrid));
+        var gridStyle = new Style(typeof(DataGrid), Current.TryFindResource(typeof(DataGrid)) as Style);
+        var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+        disabled.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        gridStyle.Triggers.Add(disabled);
+        Current.Resources[typeof(DataGrid)] = gridStyle;
     }
 
     // 想定外のエラーでアプリが落ちないよう、内容を表示して続行する

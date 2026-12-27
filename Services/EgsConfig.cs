@@ -215,6 +215,21 @@ public class EgsConfig
     /// <summary>列の並び順を、現在の初期の並びに整え直したか（2 未満なら、起動時に1回だけ整え直す）</summary>
     public int ColumnOrderVersion { get; set; }
 
+    /// <summary>一覧の見た目の版（1 未満なら、起動時に1回だけ「起動設定」の列の幅を初期の幅に戻す）</summary>
+    public int ListLayoutVersion { get; set; }
+
+    /// <summary>
+    /// 小さくした「起動設定」の列に、前の版で保存した幅が残っていたら捨てる（1回だけ。そのあとに変えた幅は残す）。
+    /// 設定を変えたら true
+    /// </summary>
+    internal bool MigrateListLayout()
+    {
+        if (ListLayoutVersion >= 1) return false;
+        ListLayoutVersion = 1;
+        ColumnWidths.Remove("起動設定");
+        return true;
+    }
+
     /// <summary>詳細欄に作品の画像を表示するか（オンだと、作品を選んだときに画像を取得する。初期はオン。オフでも、自分で差し替えた画像は表示する）</summary>
     public bool ShowImages { get; set; } = true;
 

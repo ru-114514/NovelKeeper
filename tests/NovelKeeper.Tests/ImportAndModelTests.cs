@@ -172,7 +172,7 @@ public class GameModelTests
     [Fact]
     public void LaunchText_ShowsWhatWillBeLaunched()
     {
-        Assert.Equal("⬇ ここにドロップ", new Game().LaunchText);
+        Assert.Equal("＋ 設定", new Game().LaunchText);
         Assert.Equal("Steam", new Game { ExePath = "steam://rungameid/1" }.LaunchText);
         Assert.Equal("a.exe", new Game { ExePath = @"D:\g\a.exe" }.LaunchText);
 

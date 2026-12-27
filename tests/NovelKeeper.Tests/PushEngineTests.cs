@@ -348,6 +348,21 @@ public class ConfigCompatibilityTests
     }
 
     [Fact]
+    public void ListLayout_DropsLaunchColumnWidth_Once()
+    {
+        // 起動設定の列を小さくしたので、前の版で保存した幅（起動設定だけ）を1回だけ捨てる
+        var cfg = System.Text.Json.JsonSerializer.Deserialize<EgsConfig>("""{ "ColumnWidths": { "起動設定": 180, "タイトル": 460 } }""")!;
+        Assert.True(cfg.MigrateListLayout());
+        Assert.False(cfg.ColumnWidths.ContainsKey("起動設定"));
+        Assert.Equal(460, cfg.ColumnWidths["タイトル"]);
+        Assert.Equal(1, cfg.ListLayoutVersion);
+
+        cfg.ColumnWidths["起動設定"] = 150; // そのあとに自分で変えた幅は残す
+        Assert.False(cfg.MigrateListLayout());
+        Assert.Equal(150, cfg.ColumnWidths["起動設定"]);
+    }
+
+    [Fact]
     public void OldSiteAddress_IsMovedToNewAddress_OnLoad()
     {
         // 批評空間の場所が erogamescape.dyndns.org から erogamescape.org に変わった。前の版で保存した URL を、読み込むときに直す

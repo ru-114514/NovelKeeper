@@ -212,18 +212,24 @@ public class Game
     /// <summary>一覧に起動ファイルの名前も出すか（2つ以上あるときだけ。どれを使うか見分けるため）</summary>
     public bool ShowsLaunchName => IsLaunchSet && Targets.Count >= 2;
 
-    /// <summary>設定の「すべての作品を常に管理者権限で起動する」（一覧の色分け用。画面側が設定と同じ値にそろえる）</summary>
+    /// <summary>設定の「すべての作品を常に管理者権限で起動する」（一覧の盾の印用。画面側が設定と同じ値にそろえる）</summary>
     public static bool AlwaysRunAsAdmin { get; set; }
 
-    /// <summary>いま管理者権限で起動される作品か（一覧で紫にする。URL 形式の起動は管理者にできないので対象外）</summary>
+    /// <summary>いま管理者権限で起動される作品か（一覧に盾の印を出す。URL 形式の起動は管理者にできないので対象外）</summary>
     public bool RunsAsAdmin =>
         IsLaunchSet && (RunAsAdmin || AlwaysRunAsAdmin) && !NovelKeeper.Services.ShortcutResolver.IsUrl(ExePath!);
 
     public string LaunchText =>
-        IsLaunchUnset ? "⬇ ここにドロップ"
+        IsLaunchUnset ? "＋ 設定"
         : CurrentTarget is LaunchTarget t ? t.Display
         : ExePath!.StartsWith("steam://", StringComparison.OrdinalIgnoreCase) ? "Steam"
         : System.IO.Path.GetFileName(ExePath);
+
+    /// <summary>一覧の「起動設定」欄にマウスを合わせたときの説明</summary>
+    public string LaunchTip =>
+        IsLaunchUnset ? "ゲーム起動設定で自動設定できない場合、\nショートカットアイコンをこの行にドロップすることで設定可能。"
+        : RunsAsAdmin ? $"{LaunchText}\n管理者権限で起動。\n※ユーザーアカウント制御画面で「はい」を選択。\n※右クリックで権限設定変更可能。"
+        : $"{LaunchText}\n通常権限で起動。\nダブルクリックで起動。右の ▼ で起動ファイル変更可能。";
 
     public string PlayTimeText => TotalSeconds == 0
         ? ""

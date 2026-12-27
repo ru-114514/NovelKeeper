@@ -2,6 +2,26 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- 一覧画面で使う色と、共通の見た目。強調色（青）は App.xaml.cs の ApplyTheme で決める -->
 
+    <!-- 起動設定が必要な作品（黄） -->
+    <SolidColorBrush x:Key="NeedsSetupBorder" Color="#E0A000" />
+    <SolidColorBrush x:Key="NeedsSetupFill" Color="#33E0A000" />
+    <!-- 得点の採点し直しなど、確かめてほしい所（赤） -->
+    <SolidColorBrush x:Key="AlertBorder" Color="#E5534B" />
+    <SolidColorBrush x:Key="AlertFill" Color="#33E5534B" />
+    <!-- 発売前（橙）・購入前（青）の行 -->
+    <SolidColorBrush x:Key="UnreleasedRow" Color="#2AF2A33A" />
+    <SolidColorBrush x:Key="BeforePurchaseRow" Color="#2A4A8FE2" />
+    <!-- 選んでいる行（強調色の薄い青。詳細欄に入力している間も同じ色） -->
+    <SolidColorBrush x:Key="SelectedRow" Color="#804C8DFF" />
+    <!-- 詳細欄の枠と見出し -->
+    <SolidColorBrush x:Key="PanelLine" Color="#40808080" />
+    <SolidColorBrush x:Key="PanelHeader" Color="#18808080" />
+    <!-- 詳細欄を動かすときの、置き場所の案内 -->
+    <SolidColorBrush x:Key="DropZoneBorder" Color="#904A90E2" />
+    <SolidColorBrush x:Key="DropZoneFill" Color="#264A90E2" />
+
+    <BooleanToVisibilityConverter x:Key="BoolToVisible" />
+
     <!-- 線のアイコンの字体（Windows 11 は Fluent、Windows 10 は MDL2。どちらも同じ番号で使える） -->
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 

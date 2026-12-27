@@ -150,6 +150,17 @@ public class ListQueryTests
     }
 
     [Fact]
+    public void LaunchTip_TellsFileNameAndPermission()
+    {
+        var g = new Game { ExePath = @"C:\g\a.exe" };
+        Assert.StartsWith("a.exe\n通常権限で起動。", g.LaunchTip); // 一覧には「▶」しか出ないので、ここで名前が分かるようにする
+        g.RunAsAdmin = true;
+        Assert.StartsWith("a.exe\n管理者権限で起動。", g.LaunchTip);
+        g.ExePath = null;
+        Assert.StartsWith("ゲーム起動設定で", g.LaunchTip);
+    }
+
+    [Fact]
     public void Label_EveryFilterHasName()
     {
         var labels = Enum.GetValues<ListFilter>().Select(ListQuery.Label).ToList();

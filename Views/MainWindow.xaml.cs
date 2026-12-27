@@ -133,7 +133,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 発売前（橙）・購入前（青）の作品は、行の背景色を変える。テーマの行は背景色を使わないので、セルに付ける。
-    /// テーマのセルのスタイルを土台にするため、テーマを切り替えたあとにも呼ぶ。選択中の行は、いつもの選択色のまま
+    /// テーマのセルのスタイルを土台にするため、テーマを切り替えたあとにも呼ぶ。選択中の行は、強調色の薄い青にする
     /// </summary>
     private void ApplyCategoryColors()
     {
@@ -142,16 +142,23 @@ public partial class MainWindow : Window
         Style RowColorStyle()
         {
             var style = new Style(typeof(DataGridCell), baseStyle);
-            void Add(string category, Color color)
+            void Add(string category, string brushKey)
             {
                 var trigger = new MultiDataTrigger();
                 trigger.Conditions.Add(new Condition(new Binding(nameof(Game.Category)), category));
                 trigger.Conditions.Add(new Condition(new Binding(nameof(DataGridCell.IsSelected)) { RelativeSource = RelativeSource.Self }, false));
-                trigger.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(color)));
+                trigger.Setters.Add(new Setter(Control.BackgroundProperty, FindResource(brushKey)));
                 style.Triggers.Add(trigger);
             }
-            Add("発売前", Color.FromArgb(0x55, 0xF2, 0xA3, 0x3A));
-            Add("購入前", Color.FromArgb(0x55, 0x4A, 0x8F, 0xE2));
+            Add("発売前", "UnreleasedRow");
+            Add("購入前", "BeforePurchaseRow");
+
+            // 選んでいる行。テーマのままだと、詳細欄に入力している間はダークでも真っ白になる
+            var selected = new Trigger { Property = DataGridCell.IsSelectedProperty, Value = true };
+            selected.Setters.Add(new Setter(Control.BackgroundProperty, FindResource("SelectedRow")));
+            selected.Setters.Add(new Setter(Control.BorderBrushProperty, Brushes.Transparent));
+            selected.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush")));
+            style.Triggers.Add(selected);
             return style;
         }
 

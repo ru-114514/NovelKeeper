@@ -43,6 +43,7 @@ public partial class MainWindow
     {
         if (_columnWidthsHooked) return;
         _columnWidthsHooked = true;
+        if (_cfg.MigrateListLayout()) _cfg.Save();
 
         var widthDescriptor = DependencyPropertyDescriptor.FromProperty(DataGridColumn.WidthProperty, typeof(DataGridColumn));
         foreach (var col in GameGrid.Columns)
