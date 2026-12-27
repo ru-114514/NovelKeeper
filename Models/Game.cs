@@ -113,8 +113,16 @@ public class Game : System.ComponentModel.INotifyPropertyChanged
 
     public bool IsBacklogExcluded => BacklogExcludedIds.Contains(Id);
     public bool IsPriority => PriorityIds.Contains(Id);
-    /// <summary>一覧の「特例」列の文字（優先に入れた作品は「★優先」、積みゲーに数えない作品は「除外」）</summary>
-    public string MarkText => (IsPriority ? "★優先" : "") + (IsPriority && IsBacklogExcluded ? " " : "") + (IsBacklogExcluded ? "除外" : "");
+
+    /// <summary>セール情報タブで調べた作品のうち、今、過去最安値以下のもの（批評空間の ID → 終わりの日時と、札の文字。画面側が合わせる）</summary>
+    public static Dictionary<int, (DateTime Until, string Text)> SaleLowest { get; set; } = new();
+
+    /// <summary>「最安値」「初の最安値」の札の文字（セールが終わっていれば空）</summary>
+    public string SaleLowestText => EgsId is int id && SaleLowest.TryGetValue(id, out var s) && DateTime.Now < s.Until ? s.Text : "";
+    public string? SaleLowestTip => SaleLowestText == "" ? null : $"セール中です（{SaleLowest[EgsId!.Value].Until:yyyy/MM/dd HH:mm} まで）。詳しくは「セール情報」タブで確認できます";
+
+    /// <summary>一覧の「特例」列の文字（優先に入れた作品は「★優先」、積みゲーに数えない作品は「除外」、セールで最安値の作品は「最安値」）</summary>
+    public string MarkText => string.Join(" ", new[] { IsPriority ? "★優先" : "", IsBacklogExcluded ? "除外" : "", SaleLowestText }.Where(t => t != ""));
 
     /// <summary>並び替え用の状態の順番：プレイ中 ＞ 未プレイ ＞ 中断（放棄） ＞ プレイ済</summary>
     public int StatusOrder => Status switch

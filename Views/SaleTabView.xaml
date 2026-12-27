@@ -7,19 +7,76 @@
         <StackPanel Margin="20,12" HorizontalAlignment="Stretch">
             <TextBlock Text="セール情報" FontSize="16" FontWeight="Bold" Margin="0,4,0,6" />
             <TextBlock TextWrapping="Wrap" Opacity="0.7" MaxWidth="900" HorizontalAlignment="Left"
-                       Text="作品名で検索して作品を選ぶと、批評空間に記録されている FANZA・DLsite の過去のセールと、今買うのを急ぐ必要があるかの目安を表示します。" />
+                       Text="作品名で検索して作品を選ぶと、批評空間に記録されている FANZA・DLsite の過去のセールと、今買うのを急ぐ必要があるかの目安を表示します。検索欄を空にすると、これまでに検索した作品の一覧になります。" />
 
             <!-- 検索 -->
-            <DockPanel Margin="0,10,0,0" HorizontalAlignment="Left" Width="520">
+            <DockPanel Margin="0,10,0,0" HorizontalAlignment="Left" Width="600">
+                <Button DockPanel.Dock="Right" Content="クリア" Click="Clear_Click" Margin="6,0,0,0" MinWidth="70" ToolTip="検索欄を空にして、これまでに検索した作品の一覧を出します" />
                 <Button x:Name="SearchButton" DockPanel.Dock="Right" Content="検索" Click="Search_Click" Margin="6,0,0,0" MinWidth="70" />
-                <TextBox x:Name="SearchBox" VerticalContentAlignment="Center" />
+                <TextBox x:Name="SearchBox" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged" />
             </DockPanel>
             <TextBlock x:Name="SearchResultText" Opacity="0.7" Margin="2,4,0,0" TextWrapping="Wrap" />
             <ListBox x:Name="CandidateList" MaxHeight="180" HorizontalAlignment="Stretch" Margin="0,4,0,0"
                      Visibility="Collapsed" SelectionChanged="CandidateList_SelectionChanged" />
 
+            <!-- 検索した作品（検索欄が空のとき） -->
+            <StackPanel x:Name="HistoryPanel" Margin="0,8,0,0">
+                <TextBlock x:Name="HistoryTitle" FontWeight="Bold" Margin="0,0,0,4" />
+                <TextBlock x:Name="HistoryEmpty" Opacity="0.7" TextWrapping="Wrap" Text="まだありません。作品を検索して選ぶと、ここに残ります。" />
+                <WrapPanel x:Name="HistoryButtons" Margin="0,0,0,6">
+                    <Button x:Name="HistoryRefreshButton" Content="すべて確認し直す" Click="HistoryRefresh_Click" ToolTip="一覧の作品の今のセールを、批評空間でまとめて確認します" />
+                    <Button x:Name="HistoryOpenButton" Content="詳しく見る" Click="HistoryOpen_Click" IsEnabled="False" ToolTip="保存してある内容を表示します（ダブルクリックでも開けます）" />
+                    <Button x:Name="HistoryDeleteButton" Content="一覧から削除" Click="HistoryDelete_Click" IsEnabled="False" ToolTip="選んだ作品を、この一覧から外します（Delete キーでも外せます）" />
+                    <TextBlock Text="新しく始まったセールは、確認し直すと反映します。" FontSize="12" Opacity="0.7" VerticalAlignment="Center" Margin="8,0,0,0" />
+                </WrapPanel>
+                <DataGrid x:Name="HistoryGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                          SelectionMode="Extended" MaxHeight="620" HorizontalAlignment="Left" AutomationProperties.Name="検索した作品"
+                          MouseDoubleClick="HistoryGrid_DoubleClick" PreviewKeyDown="HistoryGrid_KeyDown" SelectionChanged="HistoryGrid_SelectionChanged">
+                    <DataGrid.Resources>
+                        <Style x:Key="SaleCell" TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Setter Property="Margin" Value="4,0" />
+                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                        </Style>
+                        <Style x:Key="SaleOn" TargetType="TextBlock" BasedOn="{StaticResource SaleCell}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding OnSale}" Value="True"><Setter Property="FontWeight" Value="Bold" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.Resources>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="作品" Binding="{Binding Title}" Width="250" ElementStyle="{StaticResource SaleCell}" />
+                        <DataGridTextColumn Header="ブランド" Binding="{Binding Brand}" Width="110" ElementStyle="{StaticResource SaleCell}" />
+                        <DataGridTextColumn Header="セール" Binding="{Binding StateText}" Width="86" ElementStyle="{StaticResource SaleOn}" />
+                        <DataGridTextColumn Header="ストア" Binding="{Binding StoreText}" Width="74" ElementStyle="{StaticResource SaleCell}" />
+                        <DataGridTextColumn Header="金額" Binding="{Binding PriceText}" Width="80" SortMemberPath="Price" ElementStyle="{StaticResource SaleOn}" />
+                        <DataGridTextColumn Header="割引率" Binding="{Binding DiscountText}" Width="70" SortMemberPath="Discount" ElementStyle="{StaticResource SaleOn}" />
+                        <DataGridTemplateColumn Header="最安値" Width="150" SortMemberPath="Lowest">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="Tag" CornerRadius="9" Padding="8,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TagText" Text="{Binding LowestText}" />
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsLowest}" Value="True">
+                                            <Setter TargetName="Tag" Property="Background" Value="{StaticResource SaleLowestFill}" />
+                                            <Setter TargetName="TagText" Property="Foreground" Value="White" />
+                                            <Setter TargetName="TagText" Property="FontWeight" Value="Bold" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="優先度" Binding="{Binding RankText}" Width="104" ElementStyle="{StaticResource SaleCell}" />
+                        <DataGridTextColumn Header="期間" Binding="{Binding PeriodText}" Width="180" SortMemberPath="PeriodEnd" ElementStyle="{StaticResource SaleCell}" />
+                        <DataGridTextColumn Header="確認した日時" Binding="{Binding CheckedText}" Width="130" ElementStyle="{StaticResource SaleCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+
             <!-- 結果（作品を選ぶまでは隠す） -->
             <StackPanel x:Name="ResultPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                <Button Content="← 検索した作品の一覧" Click="Clear_Click" HorizontalAlignment="Left" Margin="0,0,0,8" />
                 <DockPanel>
                     <Button x:Name="OpenEgsPageButton" DockPanel.Dock="Right" Content="批評空間の作品ページを開く" Padding="10,3" Margin="12,0,0,0"
                             VerticalAlignment="Center" Click="OpenEgsPage_Click" />

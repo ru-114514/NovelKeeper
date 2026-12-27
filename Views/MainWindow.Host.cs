@@ -57,6 +57,13 @@ public partial class MainWindow : ISettingsHost
     }
 
     void ISettingsHost.ClearImages() => ClearImages();
+    void IMainHost.SetSaleLowest(Dictionary<int, (DateTime Until, string Text)> lowest)
+    {
+        var before = Game.SaleLowest;
+        Game.SaleLowest = lowest;
+        foreach (var g in _allGames.Where(g => g.EgsId is int id && (before.ContainsKey(id) || lowest.ContainsKey(id)))) g.NotifyChanged();
+    }
+
     void ISettingsHost.RefreshSaveSection() => ShowSaveSection(Selected);
     void ISettingsHost.OpenScoreCriteria() => ScoreCriteria_Click(this, new RoutedEventArgs());
     bool ISettingsHost.SetScoreItemsEnabled(bool on) => SetScoreItemsEnabled(on);

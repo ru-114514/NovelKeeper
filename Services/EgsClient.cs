@@ -412,6 +412,51 @@ public partial class EgsClient
         $"WHERE g.id = {egsId} " +
         "ORDER BY s.start_timestamp";
 
+    /// <summary>
+    /// 複数の作品のセールと取り扱いを、まとめて取得する（作品ごとに通信しない）。
+    /// 返ってこなかった作品は結果に入れない（「セールの記録なし」と取り違えないため）
+    /// </summary>
+    public async Task<Dictionary<int, (List<SaleRecord> Sales, SaleListing Listing)>> GetSaleInfosAsync(IEnumerable<int> egsIds, Action<int, int>? progress = null)
+    {
+        var all = egsIds.Distinct().ToList();
+        var result = new Dictionary<int, (List<SaleRecord>, SaleListing)>();
+        var done = 0;
+        foreach (var chunk in all.Chunk(60)) // 批評空間のSQLは10秒で打ち切られるので、小さく分ける
+        {
+            foreach (var (id, info) in ToSaleInfos(await QueryAsync(SaleInfoSql(chunk)))) result[id] = info;
+            progress?.Invoke(done += chunk.Length, all.Count);
+        }
+        return result;
+    }
+
+    internal static string SaleInfoSql(IReadOnlyList<int> egsIds)
+    {
+        var ids = string.Join(",", egsIds);
+        return "SELECT g.id AS egs_id, g.dmm, g.dmm_genre, g.dlsite_id, s.store, s.name, s.start_timestamp, s.end_timestamp, s.content " +
+               "FROM gamelist g LEFT JOIN (" +
+               "SELECT cg.game, c.store, c.name, c.start_timestamp, c.end_timestamp, cg.content " +
+               "FROM campaign_game cg JOIN campaignlist c ON c.id = cg.campaign " +
+               $"WHERE cg.game IN ({ids}) AND c.store IN (2, 176)) s ON s.game = g.id " +
+               $"WHERE g.id IN ({ids}) " +
+               "ORDER BY g.id, s.start_timestamp";
+    }
+
+    /// <summary>まとめて取得した行を、作品ごとに分けて読む</summary>
+    internal static Dictionary<int, (List<SaleRecord> Sales, SaleListing Listing)> ToSaleInfos(IEnumerable<Dictionary<string, string>> rows) =>
+        rows.Where(r => int.TryParse(r.GetValueOrDefault("egs_id", ""), out _)).GroupBy(r => int.Parse(r["egs_id"]))
+            .Select(g => (g.Key, Info: TryToSaleInfo(g.Key, g.ToList()))).Where(x => x.Info != null).ToDictionary(x => x.Key, x => x.Info!.Value);
+
+    /// <summary>1作品の記録が読めなくても、ほかの作品は使えるようにする</summary>
+    private static (List<SaleRecord> Sales, SaleListing Listing)? TryToSaleInfo(int id, List<Dictionary<string, string>> rows)
+    {
+        try { return ToSaleInfo(rows); }
+        catch (EgsException ex)
+        {
+            Log.Warn($"作品 {id} のセールの記録を読めませんでした", ex);
+            return null;
+        }
+    }
+
     /// <summary>SQL の結果をセールと取り扱いにする。作品の行がなければ例外。セールの欄が空の行（セールのない作品）は、セールに数えない</summary>
     internal static (List<SaleRecord> Sales, SaleListing Listing) ToSaleInfo(IReadOnlyList<Dictionary<string, string>> rows)
     {

@@ -23,6 +23,8 @@
     <!-- パッケージ表示：画像がない作品の枠と、マウスを乗せたときの帯（絵の上なので、テーマによらず暗い） -->
     <SolidColorBrush x:Key="CardEmptyFill" Color="#22808080" />
     <SolidColorBrush x:Key="CardBandFill" Color="#D9101318" />
+    <!-- 「最安値」の札（セール情報のグラフの緑と同じ） -->
+    <SolidColorBrush x:Key="SaleLowestFill" Color="#2E8B57" />
     <TranslateTransform x:Key="CardLift" Y="-4" />
     <!-- 選んでいる行（強調色の薄い青。詳細欄に入力している間も同じ色） -->
     <SolidColorBrush x:Key="SelectedRow" Color="#804C8DFF" />

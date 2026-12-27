@@ -3,6 +3,30 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:NovelKeeper.Views"
              x:Name="Root" Focusable="False">
+    <UserControl.Resources>
+        <!-- 画像に重ねるボタン。標準のボタンは、マウスを乗せると背景が白っぽくなって白い文字が読めないので、黒地に白文字のまま枠を出す -->
+        <Style x:Key="OnImageButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="Black" />
+                                <Setter TargetName="Face" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="#404040" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <!-- 選んでいる作品は表（GameGrid）が持つ。ここはそれを映すだけなので、クリックとキーは PackageView.xaml.cs で受けて知らせる -->
     <ListBox x:Name="Cards" SelectionMode="Single" IsSynchronizedWithCurrentItem="False" IsTextSearchEnabled="False"
              Background="Transparent" BorderThickness="0" Padding="0" FocusVisualStyle="{x:Null}" AllowDrop="True"
@@ -51,10 +75,16 @@
                                     </Border>
                                     <views:CardCover x:Name="Cover" Game="{Binding}" />
 
-                                    <!-- 発売前・購入前の札 -->
-                                    <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
-                                        <TextBlock x:Name="BadgeText" Text="{Binding Category}" FontSize="11" FontWeight="Bold" />
-                                    </Border>
+                                    <!-- 発売前・購入前・最安値の札 -->
+                                    <StackPanel Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                        <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="0,0,0,3" HorizontalAlignment="Left" Visibility="Collapsed">
+                                            <TextBlock x:Name="BadgeText" Text="{Binding Category}" FontSize="11" FontWeight="Bold" />
+                                        </Border>
+                                        <!-- セール中で、過去最安値以下（セール情報タブで調べた作品だけ） -->
+                                        <Border x:Name="SaleBadge" CornerRadius="3" Padding="6,1" HorizontalAlignment="Left" Background="{StaticResource SaleLowestFill}" ToolTip="{Binding SaleLowestTip}">
+                                            <TextBlock Text="{Binding SaleLowestText}" FontSize="11" FontWeight="Bold" Foreground="White" />
+                                        </Border>
+                                    </StackPanel>
 
                                     <!-- マウスを乗せるか、キーボードで選ぶと出る帯：状態・得点・起動 -->
                                     <Border x:Name="Band" VerticalAlignment="Bottom" CornerRadius="0,0,6,6" Background="{StaticResource CardBandFill}" Padding="6" Visibility="Collapsed">
@@ -65,7 +95,7 @@
                                             </DockPanel>
                                             <DockPanel>
                                                 <!-- 起動するもの（収録作など）を選び替える。一覧表示の ▼ と同じ。起動設定がない作品では出さない -->
-                                                <Button x:Name="TargetButton" DockPanel.Dock="Right" Content="▼" Click="TargetMenu_Click" Focusable="False" Foreground="White"
+                                                <Button x:Name="TargetButton" DockPanel.Dock="Right" Content="▼" Click="TargetMenu_Click" Focusable="False" Style="{StaticResource OnImageButton}"
                                                         Background="#40FFFFFF" MinWidth="0" Padding="4,3" Margin="3,0,0,0" ToolTip="起動するファイルを選択" AutomationProperties.Name="起動するファイルを選択" />
                                                 <Button x:Name="LaunchButton" Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
                                                         Style="{DynamicResource AccentButtonStyle}" Focusable="False" HorizontalAlignment="Stretch" Padding="4,3" ToolTip="この作品を起動します" />
@@ -75,7 +105,7 @@
 
                                     <!-- プレイメモ：メモがある作品はいつも、ない作品はマウスを乗せたとき（キーボードで選んだとき）だけ出す -->
                                     <Button x:Name="MemoButton" Content="メモ" Click="Memo_Click" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                            Margin="6" Padding="6,1" MinWidth="0" MinHeight="0" FontSize="11" Foreground="White" Background="{StaticResource CardBandFill}"
+                                            Margin="6" Padding="6,1" MinWidth="0" MinHeight="0" FontSize="11" Style="{StaticResource OnImageButton}" Background="{StaticResource CardBandFill}"
                                             ToolTip="{Binding PlayMemoTip}" AutomationProperties.Name="プレイメモ" Visibility="Collapsed" />
 
                                     <Border x:Name="Frame" CornerRadius="6" BorderThickness="3" BorderBrush="Transparent" IsHitTestVisible="False" />
@@ -88,6 +118,9 @@
                                 </Trigger>
                                 <DataTrigger Binding="{Binding MyScore}" Value="{x:Null}">
                                     <Setter TargetName="ScoreText" Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SaleLowestText}" Value="">
+                                    <Setter TargetName="SaleBadge" Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding HasPlayMemo}" Value="True">
                                     <Setter TargetName="MemoButton" Property="Visibility" Value="Visible" />

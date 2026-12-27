@@ -10,7 +10,8 @@ namespace NovelKeeper.Views;
 /// <summary>
 /// 「セール情報」タブ：作品名で検索して1作品を選ぶと、批評空間に記録された FANZA・DLsite のセールを、
 /// 判定（ランク）・まとめ・グラフ・年ごとの回数・一覧で見せる。計算はすべて SaleStats に任せる。
-/// 通信は「検索」と「作品を選んだとき」だけ（裏では通信しない）
+/// 通信は「検索」「作品を選んだとき」「すべて確認し直す」だけ（裏では通信しない）。
+/// 選んだ作品は残しておき、検索欄が空のときに「検索した作品」として一覧にする（SaleTabView.History.cs）
 /// </summary>
 public partial class SaleTabView : UserControl
 {
@@ -63,11 +64,17 @@ public partial class SaleTabView : UserControl
     internal void Init(IMainHost host)
     {
         _host = host;
+        InitHistory();
     }
 
     /// <summary>Enter キー：検索欄なら「検索」を押して true を返す（メイン画面の Enter の処理より先に呼ぶ）</summary>
     internal bool TryHandleEnter(DependencyObject focused)
     {
+        if (HistoryGrid.IsKeyboardFocusWithin)
+        {
+            OpenHistory();
+            return true;
+        }
         if (!ReferenceEquals(focused, SearchBox)) return false;
         if (SearchButton.IsEnabled) Search_Click(this, new RoutedEventArgs()); // 検索の最中は何もしない
         return true;
@@ -96,15 +103,19 @@ public partial class SaleTabView : UserControl
         ResultPanel.Visibility = Visibility.Collapsed;
         CloseChartWindow();
         SetCandidates(Array.Empty<EgsGame>());
+        HistoryPanel.Visibility = Visibility.Collapsed;
+        var screen = ++_screen;
         try
         {
             var games = await _host.Egs.SearchAsync(keyword);
+            if (screen != _screen) return; // 待つ間に検索欄を空にした
             SetCandidates(games);
             SearchResultText.Text = games.Count == 0 ? "見つかりませんでした。" : $"{games.Count} 件見つかりました。作品を選ぶと、セールの記録を表示します。";
         }
         catch (Exception ex)
         {
             Log.Warn("セール情報タブの検索に失敗", ex);
+            if (screen != _screen) return;
             SearchResultText.Text = "検索できませんでした：" + ex.Message;
         }
         finally
@@ -159,18 +170,20 @@ public partial class SaleTabView : UserControl
             return false;
         }
         _host.SetStatus($"「{game.Title}」のセールの記録を取得しています…");
+        var screen = _screen;
         try
         {
             var (records, listing) = await _host.Egs.GetSaleInfoAsync(game.Id); // セールと、今のストアの取り扱い（批評空間の登録）
             var now = DateTime.Now;
-            Render(game, SaleStats.Classify(records, now), now, listing);
+            Remember(game, records, listing, now);
+            if (screen == _screen) Render(game, SaleStats.Classify(records, now), now, listing);
             _host.SetStatus($"「{game.Title}」のセールの記録を {records.Count} 件取得しました");
         }
         catch (Exception ex)
         {
             // メンテナンス画面などを「記録なし」と取り違えないよう、ランクは出さずにエラーだけ見せる
             Log.Warn("セールの記録の取得に失敗", ex);
-            ShowError(game, ex.Message);
+            if (screen == _screen) ShowError(game, ex.Message);
             _host.SetStatus("セールの記録を取得できませんでした");
             if (_wanted == null) ClearCandidateSelection(); // 失敗したあと、同じ作品を選び直して取得し直せるように
         }
