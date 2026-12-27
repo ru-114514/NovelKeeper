@@ -1,0 +1,184 @@
+using System.Net;
+using System.Text;
+using NovelKeeper.Services;
+
+namespace NovelKeeper.Tests;
+
+/// <summary>作品の画像の取得：「サイトに画像がない」と「通信に失敗した」を分ける</summary>
+public sealed class GameImageServiceTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "NovelKeeperTests_images_" + Guid.NewGuid().ToString("N"));
+
+    public GameImageServiceTests()
+    {
+        Directory.CreateDirectory(_dir);
+        GameImageService.DirOverride = _dir;
+    }
+
+    public void Dispose()
+    {
+        GameImageService.DirOverride = null;
+        Directory.Delete(_dir, true);
+    }
+
+    private sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<(string Url, DateTime At)> Requests { get; } = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add((HttpUtilityDecode(request.RequestUri!.ToString()), DateTime.UtcNow));
+            if (request.Content != null) LastBody = await request.Content.ReadAsStringAsync(ct);
+            return respond(request);
+        }
+
+        public string LastBody { get; private set; } = "";
+        private static string HttpUtilityDecode(string s) => System.Web.HttpUtility.UrlDecode(s);
+    }
+
+    private static HttpResponseMessage Image(int size = 7000)
+    {
+        var bytes = new byte[size];
+        (bytes[0], bytes[1], bytes[2]) = (0xFF, 0xD8, 0xFF);
+        var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+        res.Content.Headers.ContentType = new("image/jpeg");
+        return res;
+    }
+
+    private static HttpResponseMessage Status(HttpStatusCode code) => new(code) { Content = new StringContent("") };
+
+    private static HttpResponseMessage Table(string rows) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent($"""
+            <div id="query_result_header"><h3>SQLの実行結果</h3></div><div id="query_result_main"><table>
+            <tr><th>id</th><th>dmm</th><th>dmm_genre</th><th>dmm_genre_2</th><th>surugaya_1</th><th>banner_url</th></tr>{rows}</table></div>
+            """, Encoding.UTF8, "text/html"),
+    };
+
+    private const string Row7 = "<tr><td>7</td><td>abc</td><td>digital</td><td>pcgame</td><td>123</td><td></td></tr>";
+    private const string Row9 = "<tr><td>9</td><td></td><td></td><td></td><td>456</td><td>https://example.com/a.jpg</td></tr>";
+
+    private static EgsClient Egs(Fake site) => new(new EgsConfig { EffectiveIntervalMs = 0 }, () => site);
+
+    private static GameImageService Service(Fake images, TimeSpan gap = default) =>
+        new(Egs(new Fake(_ => Table(""))), images, gap);
+
+    private static readonly string[] TwoUrls = { "https://pics.dmm.co.jp/1.jpg", "https://www.suruga-ya.jp/2.jpg" };
+
+    private bool HasNone(int id) => File.Exists(Path.Combine(_dir, id + ".none"));
+
+    [Fact]
+    public async Task Candidates_InBulk_EqualTheOnesAskedOneByOne()
+    {
+        var many = new Fake(_ => Table(Row7 + Row9));
+        var all = await Egs(many).GetImageCandidatesAsync(new[] { 7, 8, 9 });
+
+        Assert.Single(many.Requests); // まとめて1回だけ聞く
+        Assert.Equal(await Egs(new Fake(_ => Table(Row7))).GetImageCandidatesAsync(7), all[7]);
+        Assert.Equal(await Egs(new Fake(_ => Table(Row9))).GetImageCandidatesAsync(9), all[9]);
+        Assert.NotEmpty(all[7]);
+        Assert.Empty(all[8]); // 応答にない作品
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    public async Task NotOnSite_IsMissing_AndRemembered(HttpStatusCode code)
+    {
+        Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => Status(code))).FetchAsync(7, TwoUrls, false, default));
+        Assert.True(HasNone(7));
+        Assert.Contains(7, GameImageService.Settled());
+    }
+
+    [Fact]
+    public async Task PlaceholderOrNonImage_IsMissing()
+    {
+        Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => Image(size: 500))).FetchAsync(1, TwoUrls, false, default));
+        Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => new(HttpStatusCode.OK) { Content = new StringContent("<html>") })).FetchAsync(2, TwoUrls, false, default));
+        Assert.Equal(ImageFetch.Missing, await Service(new Fake(_ => Image())).FetchAsync(3, [], false, default)); // 候補がない
+        Assert.True(HasNone(1) && HasNone(2) && HasNone(3));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task SiteTrouble_IsFailed_AndNotRemembered(HttpStatusCode code)
+    {
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => Status(code))).FetchAsync(7, TwoUrls, false, default));
+        Assert.False(HasNone(7)); // 次にまた取りに行ける
+        Assert.DoesNotContain(7, GameImageService.Settled());
+    }
+
+    [Fact]
+    public async Task ConnectionErrorOrTimeout_IsFailed_AndNotRemembered()
+    {
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => throw new HttpRequestException("切断"))).FetchAsync(7, TwoUrls, false, default));
+        Assert.Equal(ImageFetch.Failed, await Service(new Fake(_ => throw new TaskCanceledException("時間切れ"))).FetchAsync(8, TwoUrls, false, default));
+        Assert.False(HasNone(7) || HasNone(8));
+    }
+
+    [Fact]
+    public async Task OneCandidateFails_NextOneDecides()
+    {
+        var found = new Fake(r => r.RequestUri!.Host.Contains("dmm") ? Status(HttpStatusCode.BadGateway) : Image());
+        Assert.Equal(ImageFetch.Found, await Service(found).FetchAsync(7, TwoUrls, false, default));
+        Assert.NotNull(GameImageService.Cached(7));
+
+        // 片方は失敗したので、「画像なし」とは言い切れない
+        var unsure = new Fake(r => r.RequestUri!.Host.Contains("dmm") ? Status(HttpStatusCode.BadGateway) : Status(HttpStatusCode.NotFound));
+        Assert.Equal(ImageFetch.Failed, await Service(unsure).FetchAsync(8, TwoUrls, false, default));
+        Assert.False(HasNone(8));
+    }
+
+    [Fact]
+    public async Task Found_SavesFile_Notifies_AndIsNotFetchedAgain()
+    {
+        var changed = new List<int>();
+        void On(int id) => changed.Add(id);
+        GameImageService.ImageChanged += On;
+        try
+        {
+            var site = new Fake(_ => Image());
+            var service = Service(site);
+            Assert.Equal(ImageFetch.Found, await service.FetchAsync(7, TwoUrls, false, default));
+            Assert.Equal(ImageFetch.Found, await service.FetchAsync(7, TwoUrls, false, default));
+            Assert.Single(site.Requests);
+            Assert.Equal([7], changed);
+            Assert.Single(Directory.GetFiles(_dir)); // 書きかけのファイルを残さない
+        }
+        finally { GameImageService.ImageChanged -= On; }
+    }
+
+    [Fact]
+    public async Task Spaced_WaitsBetweenEveryRequest()
+    {
+        var site = new Fake(_ => Status(HttpStatusCode.NotFound));
+        var service = Service(site, TimeSpan.FromMilliseconds(120));
+        await service.FetchAsync(7, TwoUrls, true, default);
+        await service.FetchAsync(8, TwoUrls, true, default);
+        Assert.Equal(4, site.Requests.Count);
+        for (var i = 1; i < 4; i++) Assert.True((site.Requests[i].At - site.Requests[i - 1].At).TotalMilliseconds >= 100);
+    }
+
+    [Fact]
+    public async Task Canceled_Throws_AndLeavesNothing()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(new Fake(_ => Image())).FetchAsync(7, TwoUrls, true, cts.Token));
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact]
+    public void Settled_ExpiresOldNone_AndCountsCustom()
+    {
+        File.WriteAllText(Path.Combine(_dir, "1.none"), "");
+        File.WriteAllText(Path.Combine(_dir, "2.none"), "");
+        File.SetLastWriteTime(Path.Combine(_dir, "2.none"), DateTime.Now.AddDays(-15));
+        File.WriteAllText(Path.Combine(_dir, "3.custom"), "");
+        File.WriteAllText(Path.Combine(_dir, "4.jpg"), "");
+        File.WriteAllText(Path.Combine(_dir, "メモ.txt"), "");
+        Assert.Equal([1, 3, 4], GameImageService.Settled().Order());
+    }
+}

@@ -339,13 +339,24 @@ public partial class EgsClient
     };
 
     /// <summary>作品の画像の候補（DMM・駿河屋・バナー）を、批評空間の作品情報から作る</summary>
-    public async Task<List<string>> GetImageCandidatesAsync(int egsId)
-    {
-        var rows = await QueryAsync($"SELECT dmm, dmm_genre, dmm_genre_2, surugaya_1, banner_url FROM gamelist WHERE id = {egsId}");
-        var list = new List<string>();
-        var r = rows.FirstOrDefault();
-        if (r == null) return list;
+    public async Task<List<string>> GetImageCandidatesAsync(int egsId) =>
+        (await GetImageCandidatesAsync(new[] { egsId }))[egsId];
 
+    /// <summary>作品の画像の候補を、何作品分でも1回の通信で聞く（批評空間にない作品は空の一覧）</summary>
+    public async Task<Dictionary<int, List<string>>> GetImageCandidatesAsync(IReadOnlyCollection<int> egsIds)
+    {
+        var result = egsIds.Distinct().ToDictionary(id => id, _ => new List<string>());
+        if (result.Count == 0) return result;
+        var rows = await QueryAsync($"SELECT id, dmm, dmm_genre, dmm_genre_2, surugaya_1, banner_url FROM gamelist WHERE id IN ({string.Join(", ", result.Keys)})");
+        foreach (var r in rows)
+            if (int.TryParse(r.GetValueOrDefault("id", ""), out var id) && result.ContainsKey(id))
+                result[id] = ImageCandidates(r);
+        return result;
+    }
+
+    private static List<string> ImageCandidates(Dictionary<string, string> r)
+    {
+        var list = new List<string>();
         var dmm = r.GetValueOrDefault("dmm", "").Trim();
         var genre = r.GetValueOrDefault("dmm_genre", "").Trim();
         var genre2 = r.GetValueOrDefault("dmm_genre_2", "").Trim();

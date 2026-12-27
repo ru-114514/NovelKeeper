@@ -426,6 +426,7 @@ public partial class MainWindow
             if (f.EndsWith(".custom", StringComparison.OrdinalIgnoreCase)) continue;
             try { File.Delete(f); } catch (Exception ex) { Log.Warn("保存した画像を消せなかった", ex); failed++; }
         }
+        GameImageService.NotifyAllChanged();
         StatusText.Text = failed == 0 ? "保存した画像を削除しました" : $"保存した画像を削除しました（使用中の {failed} 件を除く）";
         ShowImage(Selected);
     }
