@@ -22,7 +22,7 @@ public class GameImageService
     private const int MaxBytes = 10_000_000; // 大きすぎるものは取得しない
 
     /// <summary>画像を取りに行ってよい場所（https のみ。批評空間のデータで、ほかの場所に向けられないようにする）</summary>
-    private static readonly string[] AllowedDomains = { "dmm.co.jp", "dmm.com", "suruga-ya.jp" };
+    private static readonly string[] AllowedDomains = { "dmm.co.jp", "dmm.com", "suruga-ya.jp", "dlsite.jp" };
 
     private readonly EgsClient _egs;
     private readonly HttpClient _http;
@@ -30,6 +30,7 @@ public class GameImageService
 
     private readonly TimeSpan _gap;   // まとめて取得するときに、1回ごとにあける時間
     private long? _lastRequest;       // 画像の置き場所へ、最後に取りに行った時刻
+    private long? _lastDlsite;        // DLsite の画像を、最後に取りに行った時刻（DLsite は自動のアクセスに10秒あけるよう求めているので、いつも _gap の10倍あける）
 
     /// <summary>作品の画像が変わった（保存・差し替え・取り消し）。批評空間IDを渡す。0 はすべての作品。別のスレッドから呼ばれることもある</summary>
     public static event Action<int>? ImageChanged;
@@ -68,7 +69,7 @@ public class GameImageService
         {
             if (!int.TryParse(Path.GetFileNameWithoutExtension(f.Name), out var id)) continue;
             var ext = f.Extension.ToLowerInvariant();
-            if (ext is ".jpg" or ".custom" || (ext == ".none" && DateTime.Now - f.LastWriteTime < RetryAfter)) ids.Add(id);
+            if (ext is ".jpg" or ".custom" || (ext == ".none" && IsValidNone(f))) ids.Add(id);
         }
         return ids;
     }
@@ -159,9 +160,19 @@ public class GameImageService
     /// <summary>サイトに画像がないと、最近分かった作品か</summary>
     private static bool KnownMissing(int egsId)
     {
-        var none = NonePath(egsId);
-        return File.Exists(none) && DateTime.Now - File.GetLastWriteTime(none) < RetryAfter;
+        var none = new FileInfo(NonePath(egsId));
+        return none.Exists && IsValidNone(none);
     }
+
+    /// <summary>
+    /// 「画像なし」の記録の先頭に付ける印。画像を探す場所を増やしたら、文字数を増やす。
+    /// 前の決まりで探した記録（印がなく、日時の19文字だけ）は、14日を待たずに探し直す
+    /// </summary>
+    private const string NoneMark = "v2 ";
+
+    /// <summary>「画像なし」の記録が、今の決まりで探した、新しいものか（一覧で何百件も見るので、中身は開かず長さで見分ける）</summary>
+    private static bool IsValidNone(FileInfo none) =>
+        none.Length >= NoneMark.Length + 19 && DateTime.Now - none.LastWriteTime < RetryAfter;
 
     /// <summary>
     /// 画像を1作品分取りに行って、保存する。urls は画像の候補（null なら批評空間に聞く）。
@@ -200,7 +211,7 @@ public class GameImageService
                 return ImageFetch.Failed;
             }
 
-            await File.WriteAllTextAsync(NonePath(egsId), DateTime.Now.ToString("s"), CancellationToken.None);
+            await File.WriteAllTextAsync(NonePath(egsId), NoneMark + DateTime.Now.ToString("s"), CancellationToken.None);
             Failures.TryRemove(egsId, out _);
             return ImageFetch.Missing;
         }
@@ -260,10 +271,17 @@ public class GameImageService
                 }
                 if (spaced && _lastRequest is long last && _gap - Stopwatch.GetElapsedTime(last) is { Ticks: > 0 } wait)
                     await Task.Delay(wait, token);
+                var dlsite = new Uri(url).Host.EndsWith("dlsite.jp", StringComparison.OrdinalIgnoreCase);
+                if (dlsite && _lastDlsite is long lastDlsite && _gap * 10 - Stopwatch.GetElapsedTime(lastDlsite) is { Ticks: > 0 } rest)
+                    await Task.Delay(rest, token);
                 HttpResponseMessage res;
                 // 1作品だけのときは、別の作品に移っても最後まで受け取って保存する（次に開いたとき、また通信しないため）
                 try { res = await _http.GetAsync(url, spaced ? token : CancellationToken.None); }
-                finally { _lastRequest = Stopwatch.GetTimestamp(); }
+                finally
+                {
+                    _lastRequest = Stopwatch.GetTimestamp();
+                    if (dlsite) _lastDlsite = _lastRequest;
+                }
                 using var _ = res;
                 if (res.Headers.Location is { } next && (int)res.StatusCode is >= 300 and < 400)
                 {

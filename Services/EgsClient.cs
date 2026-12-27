@@ -338,7 +338,7 @@ public partial class EgsClient
         _ => false,
     };
 
-    /// <summary>作品の画像の候補（DMM・駿河屋・バナー）を、批評空間の作品情報から作る</summary>
+    /// <summary>作品の画像の候補（DMM・駿河屋・バナー・DLsite）を、批評空間の作品情報から作る</summary>
     public async Task<List<string>> GetImageCandidatesAsync(int egsId) =>
         (await GetImageCandidatesAsync(new[] { egsId }))[egsId];
 
@@ -347,30 +347,49 @@ public partial class EgsClient
     {
         var result = egsIds.Distinct().ToDictionary(id => id, _ => new List<string>());
         if (result.Count == 0) return result;
-        var rows = await QueryAsync($"SELECT id, dmm, dmm_genre, dmm_genre_2, surugaya_1, banner_url FROM gamelist WHERE id IN ({string.Join(", ", result.Keys)})");
+        var rows = await QueryAsync($"SELECT id, dmm, dmm_genre, dmm_genre_2, surugaya_1, banner_url, dlsite_id, sellday FROM gamelist WHERE id IN ({string.Join(", ", result.Keys)})");
         foreach (var r in rows)
             if (int.TryParse(r.GetValueOrDefault("id", ""), out var id) && result.ContainsKey(id))
                 result[id] = ImageCandidates(r);
         return result;
     }
 
-    private static List<string> ImageCandidates(Dictionary<string, string> r)
+    internal static List<string> ImageCandidates(Dictionary<string, string> r)
     {
         var list = new List<string>();
         var dmm = r.GetValueOrDefault("dmm", "").Trim();
         var genre = r.GetValueOrDefault("dmm_genre", "").Trim();
         var genre2 = r.GetValueOrDefault("dmm_genre_2", "").Trim();
-        if (dmm != "")
+        if (genre2 == "doujin" && dmm != "")
+        {
+            list.Add($"https://pics.dmm.co.jp/digital/game/{dmm}/{dmm}pl.jpg"); // 同人の画像は game の下にある（批評空間の作品ページと同じ）
+        }
+        else if (dmm != "")
         {
             if (genre != "" && genre2 != "") list.Add($"https://pics.dmm.co.jp/{genre}/{genre2}/{dmm}/{dmm}pl.jpg");
             list.Add($"https://pics.dmm.co.jp/digital/pcgame/{dmm}/{dmm}pl.jpg");
             list.Add($"https://pics.dmm.co.jp/mono/game/{dmm}/{dmm}pl.jpg");
         }
         var suruga = r.GetValueOrDefault("surugaya_1", "").Trim();
-        if (suruga != "") list.Add($"https://www.suruga-ya.jp/database/pics_light/game/{suruga}.jpg");
+        if (suruga is not ("" or "0")) list.Add($"https://www.suruga-ya.jp/database/pics_light/game/{suruga}.jpg");
         var banner = r.GetValueOrDefault("banner_url", "").Trim();
         if (banner.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) list.Add(banner); // 取得先は GameImageService で限定する
+        if (DlsiteImage(r.GetValueOrDefault("dlsite_id", "").Trim(), r.GetValueOrDefault("sellday", "")) is string dlsite) list.Add(dlsite);
         return list.Distinct().ToList();
+    }
+
+    /// <summary>
+    /// DLsite の画像の場所を、作品番号から作る（作品ページは開かない）。番号の形が違えば null。
+    /// フォルダは番号を1000ごとに切り上げた名前で、発売前の作品は予告（ana）の下にある
+    /// </summary>
+    private static string? DlsiteImage(string id, string sellday)
+    {
+        if (!Regex.IsMatch(id, "^[RV]J[0-9]{6,8}$")) return null;
+        var digits = id[2..];
+        var folder = id[..2] + ((int.Parse(digits) + 999) / 1000 * 1000).ToString().PadLeft(digits.Length, '0');
+        var kind = id[0] == 'R' ? "doujin" : "professional";
+        var coming = DateTime.TryParse(sellday, out var day) && day.Date > DateTime.Today;
+        return $"https://img.dlsite.jp/modpub/images2/{(coming ? "ana" : "work")}/{kind}/{folder}/{id}{(coming ? "_ana" : "")}_img_main.jpg";
     }
 
     /// <summary>

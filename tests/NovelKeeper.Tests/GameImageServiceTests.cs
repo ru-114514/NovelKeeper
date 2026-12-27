@@ -81,6 +81,61 @@ public sealed class GameImageServiceTests : IDisposable
         Assert.Empty(all[8]); // 応答にない作品
     }
 
+    private static List<string> Candidates(string dmm = "", string genre = "", string genre2 = "", string dlsite = "", string suruga = "", string sellday = "2020-01-01") =>
+        EgsClient.ImageCandidates(new() { ["dmm"] = dmm, ["dmm_genre"] = genre, ["dmm_genre_2"] = genre2, ["dlsite_id"] = dlsite, ["surugaya_1"] = suruga, ["sellday"] = sellday });
+
+    [Fact]
+    public void Doujin_UsesTheSamePlaceAsTheEgsPage()
+    {
+        // FANZA の同人は、作品ページは doujin でも、画像は game の下にある
+        Assert.Equal(["https://pics.dmm.co.jp/digital/game/d_000001/d_000001pl.jpg"], Candidates("d_000001", "digital", "doujin", suruga: "0"));
+        Assert.Contains("https://pics.dmm.co.jp/digital/pcgame/abc/abcpl.jpg", Candidates("abc", "digital", "pcgame"));
+    }
+
+    [Theory]
+    [InlineData("RJ123456", "work/doujin/RJ124000/RJ123456_img_main.jpg")]
+    [InlineData("RJ01341157", "work/doujin/RJ01342000/RJ01341157_img_main.jpg")]
+    [InlineData("RJ01342000", "work/doujin/RJ01342000/RJ01342000_img_main.jpg")] // ちょうど区切りの番号
+    [InlineData("VJ01002533", "work/professional/VJ01003000/VJ01002533_img_main.jpg")]
+    public void Dlsite_PlaceIsMadeFromTheNumber(string id, string path) =>
+        Assert.Equal(["https://img.dlsite.jp/modpub/images2/" + path], Candidates(dlsite: id));
+
+    [Fact]
+    public void Dlsite_IsLast_AndIgnoresOddNumbers()
+    {
+        var urls = Candidates("abc", "digital", "pcgame", "RJ123456", "123");
+        Assert.StartsWith("https://img.dlsite.jp/", urls[^1]);
+        Assert.Contains(urls, u => u.Contains("suruga-ya"));
+        foreach (var odd in new[] { "", "0", "BJ123456", "RJ12", "RJ123456/../x", "RJ１２３４５６" }) Assert.Empty(Candidates(dlsite: odd));
+        // 発売前は、予告の画像
+        Assert.Equal(["https://img.dlsite.jp/modpub/images2/ana/doujin/RJ01791000/RJ01790353_ana_img_main.jpg"],
+            Candidates(dlsite: "RJ01790353", sellday: DateTime.Today.AddDays(30).ToString("yyyy-MM-dd")));
+    }
+
+    [Fact]
+    public async Task MissingRecordOfTheOldRules_IsLookedUpAgain()
+    {
+        // DLsite などを探していなかった版の「画像なし」は、14日を待たずに探し直す
+        File.WriteAllText(Path.Combine(_dir, "7.none"), DateTime.Now.ToString("s"));
+        Assert.DoesNotContain(7, GameImageService.Settled());
+        var site = new Fake(_ => Status(HttpStatusCode.NotFound));
+        Assert.Equal(ImageFetch.Missing, await Service(site).FetchAsync(7, TwoUrls, false, default));
+        Assert.Equal(2, site.Requests.Count);
+        Assert.Contains(7, GameImageService.Settled()); // 今の決まりで探した記録になる
+    }
+
+    [Fact]
+    public async Task Dlsite_WaitsTenTimesLonger_EvenOneByOne()
+    {
+        var site = new Fake(_ => Image());
+        var service = Service(site, TimeSpan.FromMilliseconds(40));
+        await service.FetchAsync(1, ["https://img.dlsite.jp/a.jpg"], false, default);
+        await service.FetchAsync(2, ["https://pics.dmm.co.jp/b.jpg"], false, default); // ほかのサイトは待たせない
+        await service.FetchAsync(3, ["https://img.dlsite.jp/c.jpg"], false, default);
+        Assert.True((site.Requests[1].At - site.Requests[0].At).TotalMilliseconds < 300);
+        Assert.True((site.Requests[2].At - site.Requests[0].At).TotalMilliseconds >= 380);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.NotFound)]
     [InlineData(HttpStatusCode.Gone)]
@@ -224,8 +279,8 @@ public sealed class GameImageServiceTests : IDisposable
     [Fact]
     public void Settled_ExpiresOldNone_AndCountsCustom()
     {
-        File.WriteAllText(Path.Combine(_dir, "1.none"), "");
-        File.WriteAllText(Path.Combine(_dir, "2.none"), "");
+        File.WriteAllText(Path.Combine(_dir, "1.none"), "v2 2026-12-27T00:00:00");
+        File.WriteAllText(Path.Combine(_dir, "2.none"), "v2 2026-12-27T00:00:00");
         File.SetLastWriteTime(Path.Combine(_dir, "2.none"), DateTime.Now.AddDays(-15));
         File.WriteAllText(Path.Combine(_dir, "3.custom"), "");
         File.WriteAllText(Path.Combine(_dir, "4.jpg"), "");
