@@ -14,56 +14,59 @@
             <!-- ======================= 一覧タブ ======================= -->
             <TabItem Header="一覧">
                 <DockPanel>
-                    <!-- 上部のボタン（毎日使う操作）。入りきらない分は右端の ▼ から選ぶ -->
-                    <Grid x:Name="ToolBarRoot" DockPanel.Dock="Top" Margin="4,4,4,2" SizeChanged="ToolBarRoot_SizeChanged">
+                    <!-- 1段目：起動・検索と、毎日使う操作。入りきらない分は右端の ▼ から選ぶ（起動と検索は隠さない） -->
+                    <Grid x:Name="ToolBarRoot" DockPanel.Dock="Top" Margin="4,4,4,0" SizeChanged="ToolBarRoot_SizeChanged">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel x:Name="ToolItems" Orientation="Horizontal" ClipToBounds="True">
-                            <Button Content="▶ 起動" Click="Launch_Click" FontWeight="Bold" />
-                            <Button Content="＋ 作品を追加" Click="AddGame_Click" />
-                            <Button x:Name="SyncButtonTop" Content="⇅ 批評空間と同期" Click="Sync_Click" />
-                            <StackPanel x:Name="FilterPanel" Orientation="Horizontal" Margin="6,0,2,0">
-                                <TextBlock Text="表示:" VerticalAlignment="Center" Margin="0,0,4,0" />
-                                <ComboBox x:Name="FilterBox" Width="150" SelectionChanged="FilterBox_SelectionChanged">
-                                    <ComboBoxItem Content="すべて" />
-                                    <ComboBoxItem Content="未プレイ" />
-                                    <ComboBoxItem Content="プレイ中" />
-                                    <ComboBoxItem Content="プレイ済" />
-                                    <ComboBoxItem Content="中断" />
-                                    <ComboBoxItem Content="起動設定が未設定" />
-                                    <ComboBoxItem Content="発売前" />
-                                    <ComboBoxItem Content="発売後" />
-                                    <ComboBoxItem Content="購入前" />
-                                    <ComboBoxItem Content="購入確認が必要" />
-                                </ComboBox>
-                            </StackPanel>
-                            <Button Content="⇅ 並び替え…" Click="Sort_Click"
-                                    ToolTip="見出しをクリックしても並び替えられます（Shift を押しながらクリックすると条件を追加）" />
-                            <!-- 並び替えの設定1〜3：設定ボタンと、設定済みのときだけ出る「×」（解除）。MainWindow.SortPresets.cs -->
-                            <StackPanel x:Name="SortPresetPanel1" Orientation="Horizontal" Tag="preset">
-                                <Button x:Name="SortPreset1" Content="設定1" Tag="0" Click="SortPreset_Click" />
-                                <Button x:Name="SortPresetClear1" Content="×" Tag="0" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
-                            </StackPanel>
-                            <StackPanel x:Name="SortPresetPanel2" Orientation="Horizontal" Tag="preset">
-                                <Button x:Name="SortPreset2" Content="設定2" Tag="1" Click="SortPreset_Click" />
-                                <Button x:Name="SortPresetClear2" Content="×" Tag="1" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
-                            </StackPanel>
-                            <StackPanel x:Name="SortPresetPanel3" Orientation="Horizontal" Tag="preset">
-                                <Button x:Name="SortPreset3" Content="設定3" Tag="2" Click="SortPreset_Click" />
-                                <Button x:Name="SortPresetClear3" Content="×" Tag="2" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
-                            </StackPanel>
-                            <Button Content="🎲 次の1本…" Click="NextPick_Click"
+                        <Button x:Name="LaunchButton" Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
+                                Style="{DynamicResource AccentButtonStyle}" Margin="2" FontWeight="Bold" ToolTip="選んでいる作品を起動します" />
+                        <!-- 幅は UpdateToolbarOverflow で、画面の幅に合わせて決める -->
+                        <Grid x:Name="SearchPanel" Grid.Column="1" Margin="4,2" Width="240">
+                            <TextBox x:Name="SearchBox" Padding="30,5,8,5" VerticalContentAlignment="Center"
+                                     AutomationProperties.Name="作品名・ブランドで検索"
+                                     ToolTip="空白で区切ると、すべてを含む作品を探します（Ctrl＋F でここに移動、Esc で空にする）" />
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Margin="10,0" VerticalAlignment="Center" Opacity="0.7" IsHitTestVisible="False" />
+                            <TextBlock x:Name="SearchHint" Text="作品名・ブランドで検索" Margin="32,0,4,0" VerticalAlignment="Center" Opacity="0.6"
+                                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                        </Grid>
+                        <StackPanel x:Name="ToolItems" Grid.Column="2" Orientation="Horizontal" ClipToBounds="True">
+                            <Button Content="作品を追加" Tag="&#xE710;" ContentTemplate="{StaticResource IconLabel}" Click="AddGame_Click" />
+                            <Button x:Name="SyncButtonTop" Content="批評空間と同期" Tag="&#xE895;" ContentTemplate="{StaticResource IconLabel}" Click="Sync_Click" />
+                            <Button Content="次の1本…" Tag="&#xE8B1;" ContentTemplate="{StaticResource IconLabel}" Click="NextPick_Click"
                                     ToolTip="批評空間の中央値・POV・タグ・ジャンルで、未プレイ・プレイ中の作品を絞り込み、次に遊ぶ1本を選びます" />
-                            <Button Content="🔍 放置作品の見直し…" Click="StaleReview_Click"
+                            <Button Content="放置作品の見直し…" Tag="&#xE81C;" ContentTemplate="{StaticResource IconLabel}" Click="StaleReview_Click"
                                     ToolTip="長く遊んでいないプレイ中の作品や、手つかずの未プレイ作品を、継続・特例・中断に振り分けます" />
                             <Button x:Name="DetailToggleButton" Content="詳細欄を隠す" Click="ToggleDetail_Click" />
                         </StackPanel>
                         <!-- 入りきらないボタンはここから選ぶ（ほかのボタンと同じ文字の大きさ） -->
-                        <Button x:Name="MoreButton" Grid.Column="1" Content="▼" Click="MoreButton_Click"
+                        <Button x:Name="MoreButton" Grid.Column="3" Content="▼" Click="MoreButton_Click"
                                 ToolTip="入りきらない操作を表示します" Visibility="Collapsed" />
                     </Grid>
+
+                    <!-- 2段目：件数つきの絞り込み（先頭の6つは MainWindow.Filter.cs で並べる）と、並び替え。入りきらなければ折り返す -->
+                    <WrapPanel x:Name="FilterBar" DockPanel.Dock="Top" Margin="4,0,4,2">
+                        <RadioButton x:Name="OtherFilterButton" Content="その他 ▼" Style="{StaticResource FilterButton}" GroupName="ListFilter"
+                                     Click="OtherFilter_Click" ToolTip="起動設定が未設定・発売前・発売後・購入前・購入確認が必要な作品に絞り込みます" />
+                        <Button Content="並び替え…" Tag="&#xE8CB;" ContentTemplate="{StaticResource IconLabel}" Click="Sort_Click" Margin="14,2,2,2"
+                                ToolTip="見出しをクリックしても並び替えられます（Shift を押しながらクリックすると条件を追加）" />
+                        <!-- 並び替えの設定1〜3：設定ボタンと、設定済みのときだけ出る「×」（解除）。MainWindow.SortPresets.cs -->
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SortPreset1" Content="設定1" Tag="0" Click="SortPreset_Click" />
+                            <Button x:Name="SortPresetClear1" Content="×" Tag="0" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SortPreset2" Content="設定2" Tag="1" Click="SortPreset_Click" />
+                            <Button x:Name="SortPresetClear2" Content="×" Tag="1" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SortPreset3" Content="設定3" Tag="2" Click="SortPreset_Click" />
+                            <Button x:Name="SortPresetClear3" Content="×" Tag="2" Click="SortPresetClear_Click" Margin="-4,4,4,4" Padding="6,0" Visibility="Collapsed" />
+                        </StackPanel>
+                    </WrapPanel>
 
                     <!-- 一覧と詳細欄。詳細欄の位置（右／下）と表示・非表示は MainWindow.xaml.cs の ApplyDetailLayout で切り替える -->
                     <Grid>
@@ -76,6 +79,7 @@
                                            ValueChanged="ListHScroll_ValueChanged"
                                            ToolTip="左右に動かして、隠れている列を表示します（Shift＋マウスホイールでも動きます。Ctrl＋マウスホイールで拡大縮小）" />
                                 <!-- 作品一覧（「起動設定」欄のダブルクリックで起動） -->
+                                <Grid>
                                 <DataGrid x:Name="GameGrid" AutoGenerateColumns="False" IsReadOnly="True"
                                           SelectionMode="Single" HeadersVisibility="Column"
                                           SelectionChanged="GameGrid_SelectionChanged"
@@ -88,6 +92,9 @@
                                       CanUserResizeColumns="True" CanUserReorderColumns="True">
 
                                     <DataGrid.Columns>
+                                        <!-- 「要対応」で絞り込んでいる間だけ、いつも先頭に出す（列の設定・並び順には入れない） -->
+                                        <DataGridTextColumn x:Name="ReasonColumnItem" Header="理由" Binding="{Binding ActionReason}" Width="150"
+                                                            CanUserReorder="False" CanUserSort="False" Visibility="Collapsed" />
                                         <DataGridTextColumn Header="タイトル" Binding="{Binding Title}" Width="460" MinWidth="120" />
                                         <DataGridTextColumn Header="ブランド" Binding="{Binding Brand}" Width="180" MinWidth="60" />
                                         <DataGridTextColumn Header="発売日" Binding="{Binding SellDay}" Width="90" />
@@ -203,6 +210,12 @@
                                         </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
+                                <!-- 検索・絞り込みに合う作品がないとき -->
+                                <StackPanel x:Name="ListEmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
+                                    <TextBlock Text="見つかりません" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                    <Button Content="検索と絞り込みを解除" Click="ClearListQuery_Click" HorizontalAlignment="Center" />
+                                </StackPanel>
+                                </Grid>
                             </DockPanel>
 
                             <!-- 一覧と詳細欄の境目（ドラッグで大きさを変える） -->

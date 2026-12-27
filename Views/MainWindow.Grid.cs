@@ -48,6 +48,7 @@ public partial class MainWindow
         foreach (var col in GameGrid.Columns)
         {
             var key = col.Header?.ToString() ?? "";
+            if (key == ReasonColumn) continue; // 「理由」は列の設定に入れない
             if (_cfg.ColumnWidths.TryGetValue(key, out var w) && w >= col.MinWidth)
                 col.Width = new DataGridLength(w);
 
@@ -129,9 +130,14 @@ public partial class MainWindow
         if (showStatus) StatusText.Text = $"一覧の表示倍率：{zoom * 100:0}%（Ctrl＋0 で 100% に戻す）";
     }
 
-    /// <summary>Ctrl＋0 で 100% に戻す</summary>
+    /// <summary>Ctrl＋0 で 100% に戻す。Ctrl＋F で検索欄に移る</summary>
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F && FocusSearchBox())
+        {
+            e.Handled = true;
+            return;
+        }
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && (e.Key == Key.D0 || e.Key == Key.NumPad0))
         {
             // 一覧タブは一覧の倍率、投稿設定のプレビューの上はプレビューの倍率、それ以外は開いているタブの倍率を戻す

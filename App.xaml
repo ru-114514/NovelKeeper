@@ -5,6 +5,11 @@
              ShutdownMode="OnMainWindowClose"
              DispatcherUnhandledException="App_DispatcherUnhandledException">
     <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Views/AppColors.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
         <!-- ボタンの余白は App.xaml.cs の ApplyTheme で、テーマのスタイルを土台にして設定する -->
     </Application.Resources>
 </Application>

@@ -91,8 +91,7 @@ public partial class MainWindow
     private void RefreshAfterScoreItemsChanged()
     {
         DropDetailEdits();
-        ShowDetail(Selected);
-        GameGrid.Items.Refresh();
+        ApplyListQuery(reloaded: true); // 得点の赤い枠と、「要対応」の件数も変わる
     }
 
     // ================================================================

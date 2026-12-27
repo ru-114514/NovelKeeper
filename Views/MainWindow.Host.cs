@@ -57,20 +57,14 @@ public partial class MainWindow : ISettingsHost
     void ISettingsHost.SaveColumns(List<ColumnSetting> columns) => SaveColumns(columns);
     void ISettingsHost.ResetColumns() => ResetColumns();
 
-    /// <summary>一覧タブに切り替えて、その作品を選ぶ（絞り込みで隠れているときは、「すべて」に戻す）</summary>
+    /// <summary>一覧タブに切り替えて、その作品を選ぶ（絞り込みや検索で隠れているときは、解除する）</summary>
     private void ShowGameInList(long gameId)
     {
-        Game? Find() => (GameGrid.ItemsSource as IEnumerable<Game>)?.FirstOrDefault(g => g.Id == gameId);
-
         MainTabs.SelectedIndex = 0; // 一覧タブ
-        if (Find() == null)
+        if (FindInList(gameId) == null)
         {
-            // 絞り込みで隠れているときは、「すべて」に戻す
-            if (FilterBox.SelectedIndex != 0) FilterBox.SelectedIndex = 0; else Reload();
+            ClearListQuery(); // 絞り込みや検索で隠れているときは、両方を解除する
         }
-        if (Find() is { } game)
-        {
-            if (TrySelectGame(game.Id)) GameGrid.ScrollIntoView(Selected);
-        }
+        if (FindInList(gameId) != null && TrySelectGame(gameId)) GameGrid.ScrollIntoView(Selected);
     }
 }

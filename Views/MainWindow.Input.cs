@@ -41,6 +41,14 @@ public partial class MainWindow
             return;
         }
 
+        // 一覧の検索欄：Enter ですぐに絞り込む（次の欄には移らない）
+        if (ReferenceEquals(focused, SearchBox))
+        {
+            e.Handled = true;
+            ApplySearchNow();
+            return;
+        }
+
         // ログイン設定タブ：Enter で「保存してログイン」
         if (LoginView.TryHandleEnter(focused))
         {

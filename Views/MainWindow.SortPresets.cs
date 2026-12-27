@@ -49,7 +49,6 @@ public partial class MainWindow
         _cfg.SortPresets[i] = new();
         _cfg.Save();
         RefreshSortPresetButtons();
-        UpdateToolbarOverflow(); // ×が消えて幅が変わる
         StatusText.Text = $"設定{i + 1}を解除しました";
     }
 

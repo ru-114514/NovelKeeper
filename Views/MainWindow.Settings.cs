@@ -25,6 +25,12 @@ public partial class MainWindow
         var available = ToolBarRoot.ActualWidth;
         if (available <= 0) return;
 
+        // 起動と検索欄は隠さない。検索欄の幅は、画面の幅に合わせて 160〜320
+        SearchPanel.Width = Math.Clamp(available * 0.22, 160, 320);
+        SearchPanel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        LaunchButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        available -= LaunchButton.DesiredSize.Width + SearchPanel.DesiredSize.Width;
+
         var items = ToolItems.Children.OfType<FrameworkElement>().ToList();
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
         var widths = new List<double>();
@@ -66,35 +72,6 @@ public partial class MainWindow
                 var mi = new MenuItem { Header = button.Content?.ToString() };
                 mi.Click += (_, _) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
                 menu.Items.Add(mi);
-            }
-            else if (item is StackPanel { Tag: "preset" } presetPanel)
-            {
-                // 並び替えの設定：設定ボタンと、設定済みのときの「解除」
-                var apply = presetPanel.Children.OfType<Button>().First();
-                var clear = presetPanel.Children.OfType<Button>().Last();
-                var mi = new MenuItem { Header = apply.Content?.ToString() };
-                mi.Click += (_, _) => apply.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, apply));
-                menu.Items.Add(mi);
-                if (clear.Visibility == Visibility.Visible)
-                {
-                    var del = new MenuItem { Header = $"{apply.Content}を解除" };
-                    del.Click += (_, _) => clear.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, clear));
-                    menu.Items.Add(del);
-                }
-            }
-            else if (ReferenceEquals(item, FilterPanel))
-            {
-                // 「表示:」の絞り込みは、選択肢をそのままメニューに並べる
-                var parent = new MenuItem { Header = "表示の絞り込み" };
-                for (var i = 0; i < FilterBox.Items.Count; i++)
-                {
-                    var index = i;
-                    var text = (FilterBox.Items[i] as ComboBoxItem)?.Content?.ToString() ?? "";
-                    var mi = new MenuItem { Header = text, IsCheckable = true, IsChecked = FilterBox.SelectedIndex == i };
-                    mi.Click += (_, _) => FilterBox.SelectedIndex = index;
-                    parent.Items.Add(mi);
-                }
-                menu.Items.Add(parent);
             }
         }
         if (menu.Items.Count > 0) menu.IsOpen = true;
@@ -155,7 +132,7 @@ public partial class MainWindow
     private void EnsureColumnSettings()
     {
         var fresh = _cfg.Columns.Count == 0; // 初期状態（列の初期化を含む）
-        var keys = GameGrid.Columns.Select(ColumnKey).Where(k => k != "").ToList();
+        var keys = GameGrid.Columns.Select(ColumnKey).Where(k => k is not ("" or ReasonColumn)).ToList();
         var list = _cfg.Columns.Where(c => keys.Contains(c.Key)).GroupBy(c => c.Key).Select(g => g.First()).ToList();
         foreach (var key in keys.Where(k => list.All(c => c.Key != k)))
         {
@@ -209,7 +186,8 @@ public partial class MainWindow
     private void ApplyColumnLayout()
     {
         EnsureColumnSettings();
-        var index = 0;
+        ReasonColumnItem.DisplayIndex = 0; // いつも先頭
+        var index = 1;
         foreach (var setting in _cfg.Columns)
         {
             var col = GameGrid.Columns.FirstOrDefault(c => ColumnKey(c) == setting.Key);
@@ -252,9 +230,10 @@ public partial class MainWindow
         var visibleOf = _cfg.Columns.ToDictionary(c => c.Key, c => c.Visible);
         _cfg.Columns = GameGrid.Columns.OrderBy(c => c.DisplayIndex)
             .Select(c => new ColumnSetting { Key = ColumnKey(c), Visible = visibleOf.GetValueOrDefault(ColumnKey(c), true) })
-            .Where(c => c.Key != "")
+            .Where(c => c.Key is not ("" or ReasonColumn))
             .ToList();
         _cfg.Save();
+        ReasonColumnItem.DisplayIndex = 0; // ほかの列を前に置かれても、先頭に戻す
         Dispatcher.InvokeAsync(SettingsView.InitColumnList, DispatcherPriority.Background);
     }
 

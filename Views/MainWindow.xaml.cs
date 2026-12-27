@@ -93,7 +93,8 @@ public partial class MainWindow : Window
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         Loaded += (_, _) => { if (!App.StartInTray) ApplyDetailLayout(); }; // 別ウィンドウは画面が出てから表示
         ApplyCategoryColors();
-        FilterBox.SelectedIndex = 0; // ここで一覧が読み込まれる
+        InitListQuery();
+        Reload();
 
         // タブの画面（UserControl）とつなぐ。各タブの読み込みより先に
         ExportView.Init(this);
@@ -105,6 +106,7 @@ public partial class MainWindow : Window
         EgsView.Init(this);
         SettingsView.Init(this);
         InitSettingsTab();
+        ApplyListQuery(reloaded: true); // 採点の基準が読み込まれたので、「要対応」を数え直す
         SummaryView.InitSummaryTab();
         MainTabs.SelectionChanged += (s, e) =>
         {
@@ -182,42 +184,9 @@ public partial class MainWindow : Window
         Game.PriorityIds = _cfg.PostLayout.PriorityIds();
         var every = _db.GetAll();
         if (BacklogHistory.Record(_cfg.BacklogSnapshots, SummaryExtras.BacklogCount(every, _cfg.BacklogExcludedIds.ToHashSet()), DateTime.Today)) _cfg.Save();
-        // 購入前の作品は、設定がオフなら省く（「発売前」「購入前」の絞り込みで選んだときは、設定に関係なく出す）
-        // ただし、発売済みで購入確認が必要な作品は、見落とさないよう、設定がオフでも出す
-        var all = _cfg.ShowBeforePurchase ? every : every.Where(g => !g.IsBeforePurchase || g.NeedsPurchaseCheck).ToList();
-        var list = FilterBox.SelectedIndex switch
-        {
-            6 => every.Where(g => g.IsUnreleased),
-            7 => all.Where(g => g.IsReleased),
-            8 => every.Where(g => g.IsBeforePurchase),
-            9 => every.Where(g => g.NeedsPurchaseCheck),
-            1 => all.Where(g => g.Status == GameStatus.Unplayed),
-            2 => all.Where(g => g.Status == GameStatus.Playing),
-            3 => all.Where(g => g.Status == GameStatus.Played),
-            4 => all.Where(g => g.Status == GameStatus.Dropped),
-            5 => all.Where(g => g.IsLaunchUnset),
-            _ => all,
-        };
-        var items = list.ToList();
-
-        // 編集中（未保存）の作品は、絞り込みに合わなくても一覧に残す
-        var editing = every.FirstOrDefault(g => g.Id == _detailGameId);
-        var keep = DetailEditRules.Decide(DetailTrigger.Reload, DetailDirty, gameExists: editing != null) == DetailAction.KeepEdits;
-        if (keep && !items.Contains(editing!)) items.Add(editing!);
-        var selectedId = keep ? _detailGameId : Selected?.Id;
-
-        // 一覧を入れ替えると選択がいったん外れるので、その間は詳細欄を変えない（入力中の内容を消さないため）
-        var before = _suppressSelection;
-        _suppressSelection = true;
-        try
-        {
-            GameGrid.ItemsSource = items;
-            _tracker?.InvalidateGames(); // 作品の情報が変わったかもしれないので、計測側にも読み直してもらう
-            ApplySort();
-            GameGrid.SelectedItem = items.FirstOrDefault(g => g.Id == selectedId);
-        }
-        finally { _suppressSelection = before; }
-        ShowDetail(Selected);
+        _allGames = every;
+        _tracker?.InvalidateGames(); // 作品の情報が変わったかもしれないので、計測側にも読み直してもらう
+        ApplyListQuery(reloaded: true);
     }
 
     // ================================================================
@@ -283,11 +252,6 @@ public partial class MainWindow : Window
         _cfg.Save();
         ApplySort();
         if (dlg.SaveToPreset is int saved) StatusText.Text = $"設定{saved + 1}に保存しました：{DescribeSort(dlg.Result)}";
-    }
-
-    private void FilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_db != null) Reload();
     }
 
     private void ShowDetail(Game? g)
