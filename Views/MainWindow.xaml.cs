@@ -40,7 +40,7 @@ public partial class MainWindow : Window
         // ---- プレイ時間の計測（常駐して監視） ----
         _tracker = new PlayTimeTracker(_db, _cfg);
         _tracker.SessionStarted += (id, title) => Dispatcher.InvokeAsync(() => OnSessionStarted(title));
-        _tracker.SessionEnded += (id, title, sec) => Dispatcher.InvokeAsync(() => OnSessionEnded(title, sec));
+        _tracker.SessionEnded += (id, title, sec) => Dispatcher.InvokeAsync(() => OnSessionEnded(id, title, sec));
         _tracker.Ticked += list => Dispatcher.InvokeAsync(() => OnTracking(list));
         _tracker.Start();
 
@@ -276,6 +276,7 @@ public partial class MainWindow : Window
         DetailTitle.Text = g?.Title ?? "";
         ShowDetailPriority(g);
         ShowDetailMemo(g);
+        ShowSaveSection(g);
         TargetGrid.ItemsSource = g?.Targets;
         if (!edited.Contains("progress"))
         {
@@ -325,7 +326,7 @@ public partial class MainWindow : Window
         Reload(); // 未プレイ → プレイ中 に変わることがある
     }
 
-    private void OnSessionEnded(string title, double seconds)
+    private void OnSessionEnded(long gameId, string title, double seconds)
     {
         var minutes = (int)(seconds / 60);
         StatusText.Text = seconds < 10
@@ -336,6 +337,7 @@ public partial class MainWindow : Window
         _tray.SetText("NovelKeeper");
         Reload();
         if (ReferenceEquals(MainTabs.SelectedItem, SummaryTab)) SummaryView.RefreshSummary();
+        BackupSaveAfterPlay(gameId);
     }
 
     /// <summary>いま計測中の作品（補正画面で、計測中の記録を書き換えないために使う）</summary>

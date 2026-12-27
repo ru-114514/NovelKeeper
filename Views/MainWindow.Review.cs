@@ -118,7 +118,7 @@ public partial class MainWindow
         foreach (var (v, label) in Review.OperationOptions) OperationBox.Items.Add(new ComboBoxItem { Content = label, Tag = v });
 
         // 開いているグループを復元する
-        foreach (var exp in new[] { ExpPlay, ExpPlatform, ExpReview, ExpTargets, ExpOthers })
+        foreach (var exp in new[] { ExpPlay, ExpPlatform, ExpReview, ExpTargets, ExpSave, ExpOthers })
             exp.IsExpanded = _cfg.ExpandedSections.Contains((string)exp.Tag);
     }
 

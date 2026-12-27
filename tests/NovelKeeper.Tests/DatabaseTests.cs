@@ -129,7 +129,7 @@ public sealed class DatabaseTests : IDisposable
         var db = new Database(path);
         var g = Assert.Single(db.GetAll());
         Assert.Equal(@"C:\a.exe", Assert.Single(g.Targets).Path); // 以前の「実行ファイル1つ」の設定が、起動するものに移る
-        Assert.Equal(3, Scalar(path, "PRAGMA user_version"));
+        Assert.Equal(4, Scalar(path, "PRAGMA user_version"));
 
         // 移したあとは、開き直しても作り変えない（外した起動先が、また足されることはない）
         db.DeleteTarget(g.Targets[0].Id);

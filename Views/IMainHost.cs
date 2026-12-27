@@ -105,6 +105,9 @@ internal interface ISettingsHost : IMainHost
     /// <summary>保存した作品の画像をすべて消す（自分で差し替えた画像は残す）</summary>
     void ClearImages();
 
+    /// <summary>詳細欄の「セーブデータ」を、控えの設定に合わせる</summary>
+    void RefreshSaveSection();
+
     /// <summary>評価基準の設定ウィンドウを開く</summary>
     void OpenScoreCriteria();
 

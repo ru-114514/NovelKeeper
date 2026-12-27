@@ -272,6 +272,11 @@ public class EgsConfig
     /// <summary>自動バックアップの保存先フォルダ（空なら、アプリのフォルダの backups）</summary>
     public string AutoBackupDir { get; set; } = "";
 
+    /// <summary>セーブデータの控えの取り方（初期は Off）。SaveBackupDir も決まっているときだけ働く（SaveBackup.IsOn）</summary>
+    public SaveBackupMode SaveBackupMode { get; set; }
+    /// <summary>セーブデータの控えの保存先フォルダ</summary>
+    public string SaveBackupDir { get; set; } = "";
+
     /// <summary>任意評価基準を使うか（オフでも、設定した項目と作品ごとの項目別の点数は残す）</summary>
     public bool ScoreItemsEnabled { get; set; }
 
@@ -440,7 +445,7 @@ public class EgsConfig
         nameof(ClearDateField), nameof(ClearDateFormat), nameof(ClearDateYearField), nameof(ClearDateMonthField), nameof(ClearDateDayField),
         nameof(ScoreColumn), nameof(ScoreField), nameof(ReviewFields), nameof(GamePageUrl),
         nameof(AutoBackupDir), nameof(PostBackImage), nameof(GameFolders), nameof(ShortcutFolders),
-        nameof(AlwaysRunAsAdmin), nameof(AutoStart),
+        nameof(AlwaysRunAsAdmin), nameof(AutoStart), nameof(SaveBackupMode), nameof(SaveBackupDir),
         // この版が知らない設定は、中身を確かめられないので、バックアップからは取り込まない
         nameof(ExtraFields),
     };

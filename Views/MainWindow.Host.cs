@@ -57,6 +57,7 @@ public partial class MainWindow : ISettingsHost
     }
 
     void ISettingsHost.ClearImages() => ClearImages();
+    void ISettingsHost.RefreshSaveSection() => ShowSaveSection(Selected);
     void ISettingsHost.OpenScoreCriteria() => ScoreCriteria_Click(this, new RoutedEventArgs());
     bool ISettingsHost.SetScoreItemsEnabled(bool on) => SetScoreItemsEnabled(on);
     IReadOnlyList<ColumnSetting> ISettingsHost.ColumnSettings() => ColumnSettings();

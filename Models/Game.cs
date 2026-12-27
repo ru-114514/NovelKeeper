@@ -218,6 +218,9 @@ public class Game : System.ComponentModel.INotifyPropertyChanged
     public string PlayMemo { get; set; } = "";
     public bool HasPlayMemo => !string.IsNullOrWhiteSpace(PlayMemo);
 
+    /// <summary>セーブデータの場所（控えを取るときに使う。登録していなければ null）</summary>
+    public string? SaveDir { get; set; }
+
     /// <summary>「メモ」のボタンにマウスを合わせたときの説明（長いメモは途中まで）</summary>
     public string PlayMemoTip =>
         !HasPlayMemo ? "プレイメモを書く（批評空間には送りません）"

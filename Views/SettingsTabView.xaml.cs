@@ -55,6 +55,7 @@ public partial class SettingsTabView : UserControl
         }
         SyncDetailPositionBox();
         InitColumnList();
+        ShowSaveBackup();
 
         VersionText.Text = $"NovelKeeper {AppVersion.Text}";
     }
@@ -107,6 +108,43 @@ public partial class SettingsTabView : UserControl
         var n = _host.Db.GetAll().Count(x => x.RunAsAdmin);
         AdminCountText.Text = n == 0 ? "（印がついた作品はありません）" : $"（現在 {n} 件）";
         ClearAdminButton.IsEnabled = n > 0;
+    }
+
+    // ---- セーブデータの控え ----
+
+    private void ShowSaveBackup()
+    {
+        var on = SaveBackup.IsOn(_cfg);
+        SaveBackupCheck.IsChecked = on;
+        SaveBackupChangeButton.IsEnabled = on;
+        SaveBackupInfo.Text = !on ? "オンにするときに、残し方と保存先のフォルダを選びます。"
+            : $"{(_cfg.SaveBackupMode == SaveBackupMode.Copy ? "複製する" : "場所だけを残す")}　／　保存先：{_cfg.SaveBackupDir}";
+    }
+
+    private void SaveBackupCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (SaveBackupCheck.IsChecked == true) SetUpSaveBackup();
+        else SaveSaveBackup(SaveBackupMode.Off, _cfg.SaveBackupDir); // これまでの控えと、作品ごとの場所の登録は残す
+    }
+
+    private void SaveBackupChange_Click(object sender, RoutedEventArgs e) => SetUpSaveBackup();
+
+    /// <summary>残し方と保存先を選んでもらう。やめたときは、元の設定のまま</summary>
+    private void SetUpSaveBackup()
+    {
+        var dialog = new SaveBackupSetupWindow(_host.Window, _cfg.SaveBackupMode, _cfg.SaveBackupDir);
+        if (dialog.ShowDialog() == true) SaveSaveBackup(dialog.Mode, dialog.Folder);
+        else ShowSaveBackup();
+    }
+
+    private void SaveSaveBackup(SaveBackupMode mode, string folder)
+    {
+        _cfg.SaveBackupMode = mode;
+        _cfg.SaveBackupDir = folder;
+        _cfg.Save();
+        ShowSaveBackup();
+        _host.RefreshSaveSection();
+        _host.SetStatus(mode == SaveBackupMode.Off ? "セーブデータの控えをやめました（これまでの控えは残しています）" : "セーブデータの控えの設定を保存しました");
     }
 
     private void ClearAdmin_Click(object sender, RoutedEventArgs e)

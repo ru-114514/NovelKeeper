@@ -483,6 +483,21 @@
 
                                             <!-- ③ その他の操作（開閉できる） -->
                                             <StackPanel Width="290" Margin="0,0,24,12">
+                                                <!-- セーブデータの控え（詳細設定でオンにしたときだけ出す） -->
+                                                <Expander x:Name="ExpSave" Tag="save" Header="セーブデータ" Margin="0,0,0,8" Visibility="Collapsed"
+                                                          Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
+                                                    <StackPanel Margin="4,4,0,0">
+                                                        <TextBlock x:Name="SaveDirText" TextWrapping="Wrap" FontSize="12" Opacity="0.8" Margin="0,0,0,4" />
+                                                        <WrapPanel>
+                                                            <Button x:Name="FindSaveButton" Content="場所を探す…" Click="FindSave_Click" ToolTip="セーブの場所の候補を出します。確かめて選ぶまで、登録しません" />
+                                                            <Button Content="フォルダを選ぶ…" Click="PickSave_Click" />
+                                                            <Button x:Name="OpenSaveButton" Content="セーブの場所を開く" Click="OpenSave_Click" />
+                                                            <Button x:Name="SaveNowButton" Content="今すぐ控えを取る" Click="SaveNow_Click" />
+                                                            <Button Content="控えを開く" Click="OpenSaveBackup_Click" />
+                                                            <Button x:Name="ClearSaveButton" Content="登録を外す" Click="ClearSave_Click" ToolTip="この作品の控えを取らないようにします。これまでの控えは消しません" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Expander>
                                                 <Expander x:Name="ExpOthers" Tag="others" Header="その他の操作"
                                                           Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
                                                     <StackPanel Margin="4,4,0,0">

@@ -22,7 +22,7 @@ public static class DataBackup
 
     /// <summary>設定を戻すときに、戻さない項目の説明（EgsConfig.KeptOnImport）</summary>
     public const string KeptSettingsNote =
-        "設定のうち、批評空間との連携の設定、フォルダの指定（ゲームのフォルダ・ショートカットのフォルダ・自動バックアップの保存先・背景の画像）、" +
+        "設定のうち、批評空間との連携の設定、フォルダの指定（ゲームのフォルダ・ショートカットのフォルダ・自動バックアップの保存先・セーブデータの控えの保存先・背景の画像）、" +
         "管理者権限・自動起動の設定は戻さず、いまのままにします。";
 
     /// <summary>戻すと、作品ごとの管理者権限の印が外れることの説明（ClearAdminFlags）</summary>
@@ -296,6 +296,37 @@ public static class DataBackup
     }
 
     /// <summary>
+    /// 取り込む DB の、作品ごとのセーブデータの場所のうち、使えないもの（このパソコンにない・ネットワーク上・範囲が広すぎる）を外す。
+    /// 外した作品の数を返す（他の人から受け取ったバックアップで、関係のない場所を複製しないように）
+    /// </summary>
+    internal static int ClearUnusableSaveDirs(string dbPath)
+    {
+        using var conn = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath, Pooling = false }.ToString());
+        conn.Open();
+        using (var has = conn.CreateCommand())
+        {
+            has.CommandText = "SELECT COUNT(*) FROM pragma_table_info('games') WHERE name = 'save_dir'";
+            if (Convert.ToInt32(has.ExecuteScalar()) == 0) return 0; // セーブの場所のない古い形式
+        }
+        var bad = new List<long>();
+        using (var c = conn.CreateCommand())
+        {
+            c.CommandText = "SELECT id, save_dir FROM games WHERE save_dir IS NOT NULL";
+            using var r = c.ExecuteReader();
+            while (r.Read())
+                if (SaveBackup.CheckSource(Convert.ToString(r[1]), null) != null) bad.Add(r.GetInt64(0));
+        }
+        foreach (var id in bad)
+        {
+            using var up = conn.CreateCommand();
+            up.CommandText = "UPDATE games SET save_dir = NULL WHERE id = $id";
+            up.Parameters.AddWithValue("$id", id);
+            up.ExecuteNonQuery();
+        }
+        return bad.Count;
+    }
+
+    /// <summary>
     /// 保留中の取り込みがあれば反映する（起動の最初、DB も設定も開く前に呼ぶ）。
     /// 反映の前に、いまの DB を backups に控える。反映したか、失敗したら null 以外のメッセージを返す
     /// </summary>
@@ -324,6 +355,7 @@ public static class DataBackup
             // 外せなければ反映しない（危ない起動設定が残るかもしれないので。保留のまま残し、次の起動でもう一度試す）
             var cleared = ClearMissingLaunchPaths(newDb);
             var adminCleared = ClearAdminFlags(newDb);
+            ClearUnusableSaveDirs(newDb);
 
             // 設定を先に、DB を最後に移す。保留の DB が残っていることが「まだ反映していない」の目印なので、
             // 途中で失敗しても、次の起動で残りを反映し直せる（DB だけが新しくなって、設定が取り残されることがない）。
