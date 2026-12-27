@@ -34,7 +34,7 @@ public partial class MainWindow
             buttons[i].FontWeight = current ? FontWeights.Bold : FontWeights.Normal;
             buttons[i].ToolTip = set
                 ? $"設定{i + 1}：{DescribeSort(keys)}" + (current ? "（いまの並び）" : "")
-                : $"設定{i + 1}：未設定（「⇅ 並び替え…」の画面で保存できます）";
+                : $"設定{i + 1}：未設定（「並び替え…」の画面で保存できます）";
         }
     }
 
@@ -59,7 +59,7 @@ public partial class MainWindow
         var keys = _cfg.SortPresets[i];
         if (keys.Count == 0)
         {
-            StatusText.Text = $"設定{i + 1}は未設定です。「⇅ 並び替え…」の画面で、条件を決めて「設定{i + 1}へ保存」を選んでください";
+            StatusText.Text = $"設定{i + 1}は未設定です。「並び替え…」の画面で、条件を決めて「設定{i + 1}へ保存」を選んでください";
             return;
         }
         _cfg.SortKeys = keys.Select(k => new SortKey { Property = k.Property, Descending = k.Descending }).ToList();

@@ -4,7 +4,7 @@ using NovelKeeper.Services;
 
 namespace NovelKeeper.Views;
 
-/// <summary>一覧の「🎲 次の1本…」：批評空間の中央値・POV・タグ・ジャンルで絞り込んで、次に遊ぶ作品を選ぶ</summary>
+/// <summary>一覧の「次の1本…」：批評空間の中央値・POV・タグ・ジャンルで絞り込んで、次に遊ぶ作品を選ぶ</summary>
 public partial class MainWindow
 {
     private void NextPick_Click(object sender, RoutedEventArgs e)

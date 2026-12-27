@@ -144,14 +144,14 @@ public partial class MainWindow
         var labels = string.Join("、", g.PendingReview.Select(PendingLabel));
         if (MessageBox.Show($"「{g.Title}」の未反映の変更（{labels}）を破棄します。\n\n" +
                             "ツールで変更したこれらの内容は、批評空間に送られなくなります。\n" +
-                            "次に「⇅ 批評空間と同期」を押すと、批評空間の内容がツールに取り込まれます。\n\n続けますか？",
+                            "次に「批評空間と同期」を押すと、批評空間の内容がツールに取り込まれます。\n\n続けますか？",
                 "未反映の変更を破棄", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
         g.PendingReview.Clear();
         _db.UpdateSyncState(g);
         DropDetailEdits();
         Reload();
-        StatusText.Text = $"未反映の変更を破棄しました：{g.Title}（「⇅ 批評空間と同期」で、批評空間の内容を取り込めます）";
+        StatusText.Text = $"未反映の変更を破棄しました：{g.Title}（「批評空間と同期」で、批評空間の内容を取り込めます）";
     }
 
     private void OpenEgsPage_Click(object sender, RoutedEventArgs e)
