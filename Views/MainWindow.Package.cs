@@ -161,14 +161,14 @@ public partial class MainWindow
             {
                 BulkEnd.Canceled => $"画像の取得をやめました（{counts}）",
                 BulkEnd.TooManyErrors => $"通信の失敗が続いたので、画像の取得を止めました（{counts}）。時間をおいて、もう一度お試しください",
-                BulkEnd.LookupFailed => $"批評空間に画像の場所を聞けなかったので、画像の取得を止めました（{counts}）。時間をおいて、もう一度お試しください",
+                BulkEnd.LookupFailed => $"批評空間から画像の場所を取得できなかったため、画像の取得を止めました（{counts}）。時間をおいて、もう一度お試しください",
                 _ => $"画像の取得が終わりました（{counts}）",
             };
         }
         catch (Exception ex)
         {
             Log.Error("画像のまとめ取得に失敗", ex);
-            StatusText.Text = "画像の取得に失敗しました: " + ex.Message;
+            StatusText.Text = "画像の取得に失敗しました：" + ex.Message;
         }
         finally
         {

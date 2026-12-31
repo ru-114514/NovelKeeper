@@ -113,8 +113,20 @@ public class Game : System.ComponentModel.INotifyPropertyChanged
 
     public bool IsBacklogExcluded => BacklogExcludedIds.Contains(Id);
     public bool IsPriority => PriorityIds.Contains(Id);
-    /// <summary>一覧の「特例」列の文字（優先に入れた作品は「★優先」、積みゲーに数えない作品は「除外」）</summary>
-    public string MarkText => (IsPriority ? "★優先" : "") + (IsPriority && IsBacklogExcluded ? " " : "") + (IsBacklogExcluded ? "除外" : "");
+    /// <summary>一覧の「特例」列の文字（優先に入れた作品は「優先」、積みゲーに数えない作品は「除外」）</summary>
+    public string MarkText => (IsPriority ? "優先" : "") + (IsPriority && IsBacklogExcluded ? " " : "") + (IsBacklogExcluded ? "除外" : "");
+
+    /// <summary>♡ 実用性の印（ツールだけに保存し、批評空間には送らない）</summary>
+    public bool IsUseful { get; set; }
+    /// <summary>★ Favorite の印（ツールだけに保存し、批評空間には送らない）</summary>
+    public bool IsFavorite { get; set; }
+    /// <summary>一覧の「印」列の並び替え用：両方 → ♡ → ★ → なし</summary>
+    public int MarkOrder => (IsUseful ? 0 : 2) + (IsFavorite ? 0 : 1);
+
+    /// <summary>プレイ時間を測るかの指定（null なら指定なし）</summary>
+    public bool? Measure { get; set; }
+    /// <summary>起動したときにプレイ時間を測るか</summary>
+    public bool IsMeasured => Measure ?? MeasureRules.Default(Status);
 
     /// <summary>並び替え用の状態の順番：プレイ中 ＞ 未プレイ ＞ 中断（放棄） ＞ プレイ済</summary>
     public int StatusOrder => Status switch
@@ -253,10 +265,10 @@ public class Game : System.ComponentModel.INotifyPropertyChanged
 
     /// <summary>一覧の「起動設定」欄にマウスを合わせたときの説明</summary>
     public string LaunchTip =>
-        IsLaunchUnset ? "ゲーム起動設定で自動設定できない場合、\nショートカットアイコンをこの行にドロップすることで設定可能。"
-        : IsLaunchFailed ? $"{LaunchText}\n前回、起動できませんでした。\nダブルクリックでもう一度起動。右の ▼ で起動ファイル変更可能。\n起動できるか、別のファイルを選ぶと、赤い表示は消えます。"
-        : RunsAsAdmin ? $"{LaunchText}\n管理者権限で起動。\n※ユーザーアカウント制御画面で「はい」を選択。\n※右クリックで権限設定変更可能。"
-        : $"{LaunchText}\n通常権限で起動。\nダブルクリックで起動。右の ▼ で起動ファイル変更可能。";
+        IsLaunchUnset ? "自動検出で設定できないときは、\nショートカットをこの行にドロップすると設定できます。"
+        : IsLaunchFailed ? $"{LaunchText}\n前回、起動できませんでした。\nダブルクリックでもう一度起動します。右の ▼ で起動するファイルを変えられます。\n起動できたとき、または別のファイルを選んだときに、赤い表示は消えます。"
+        : RunsAsAdmin ? $"{LaunchText}\n管理者権限で起動します。\n※ Windows の確認画面（ユーザーアカウント制御）で「はい」を選んでください。\n※ 右クリックで、管理者権限の設定を変えられます。"
+        : $"{LaunchText}\n通常の権限で起動します。\nダブルクリックで起動します。右の ▼ で起動するファイルを変えられます。";
 
     public string PlayTimeText => TotalSeconds == 0
         ? ""

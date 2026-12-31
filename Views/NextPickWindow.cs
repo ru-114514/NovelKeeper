@@ -335,8 +335,8 @@ public class NextPickWindow : Window
         }
         var added = _addToPriority(picked);
         _status.Text = added == picked.Count
-            ? $"{added} 本を「今後優先したい作品」に入れました（最大{PostLayout.MaxPriorityGames}件）"
-            : $"{added} 本を「今後優先したい作品」に入れました（選んだ {picked.Count} 本のうち、すでに優先の作品と、{PostLayout.MaxPriorityGames}件を超える分は入れていません）";
+            ? $"{added} 本を「今後優先したい作品」に入れました（最大{PostLayout.MaxPriorityGames}本）"
+            : $"{added} 本を「今後優先したい作品」に入れました（選んだ {picked.Count} 本のうち、すでに優先の作品と、{PostLayout.MaxPriorityGames}本を超える分は入れていません）";
     }
 
     // ================================================================

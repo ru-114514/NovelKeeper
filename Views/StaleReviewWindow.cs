@@ -117,7 +117,7 @@ public class StaleReviewWindow : Window
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
 
             var since = item.Since is DateTime s ? $"{sinceLabel} {s:yyyy/MM/dd}（{Elapsed(item.Days!.Value)}）" : $"{sinceLabel}：記録なし";
-            if (item.Game.IsPriority) since += " ★優先に追加済み";
+            if (item.Game.IsPriority) since += " 優先に追加済み";
             row.Children.Add(new TextBlock { Text = item.Game.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = item.Game.Title });
             var info = new TextBlock { Text = since, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
             Grid.SetColumn(info, 1);
@@ -233,7 +233,7 @@ public class StaleReviewWindow : Window
         _status.Text = total == 0
             ? (priority.Count > 0 ? $"優先したい作品は {PostLayout.MaxPriorityGames} 本までのため、優先に入れられませんでした" : "変更はありません（すべて「継続」です）")
             : $"反映しました（優先 {prioritized}本、優先を外す {unprioritized}本、除外 {excluded}本、中断 {dropped}本）" +
-              (prioritized > 0 ? "　優先は、投稿設定の「今後優先したい作品」パネルに入れました（一覧の「特例」列に★優先と出ます）" : "") +
+              (prioritized > 0 ? "　優先は、投稿設定の「今後優先したい作品」パネルに入れました（一覧の「特例」列に「優先」と出ます）" : "") +
               (prioritized < priority.Count ? $"　{PostLayout.MaxPriorityGames} 本を超える分は、優先に入れていません" : "");
         Refresh();
     }

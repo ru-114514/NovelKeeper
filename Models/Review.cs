@@ -116,7 +116,7 @@ public class Review
         ("purchase_will", "購入予定"),
         ("before_tokuten", "購入前得点"),
         ("start_date", "ゲーム開始日"),
-        ("platform", "platform・動作状況・詳細状況"),
+        ("platform", "動作環境・動作状況・詳細状況"),
         ("hitokoto", "一言感想"),
         ("sage", "トップページに表示しない"),
         ("memo", "長文感想"),

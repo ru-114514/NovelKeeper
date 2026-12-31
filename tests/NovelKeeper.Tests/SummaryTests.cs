@@ -25,6 +25,13 @@ public sealed class SummaryTests : IDisposable
 
     private static readonly DateTime D1 = new(2026, 10, 20);
 
+    [Theory]
+    [InlineData(60, 1)]
+    [InlineData(5399, 1)]
+    [InlineData(5401, 2)]
+    [InlineData(36000, 10)]
+    public void WholeHours_RoundsAndIsAtLeastOne(double seconds, int expected) => Assert.Equal(expected, SummaryCalculator.WholeHours(seconds));
+
     [Fact]
     public void SingleDay_IsHourly_AndSplitsAcrossHours()
     {

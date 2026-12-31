@@ -500,3 +500,57 @@ public class ConfigCompatibilityTests
         Assert.Null(rebuilt[1].Children![0].ExtraFields); // 新しく作った項目には何も付けない
     }
 }
+
+/// <summary>批評空間のプレイ済を外せない作品（得点や「おかず」の評価が残っている）の扱い</summary>
+public class PlayedBlockerTests
+{
+    private static Game Unplayed(int? okazu, int? score = null, bool egsPlayed = true, params string[] pending) => new()
+    {
+        EgsId = 1, Status = GameStatus.Unplayed, EgsPlayed = egsPlayed, MyScore = score,
+        Review = new Review { Okazu = okazu }, PendingReview = [.. pending],
+    };
+
+    [Fact]
+    public void RemainingRating_IsNotSentAgain_AndSaysWhy()
+    {
+        var g = Unplayed(1, pending: "played");
+        Assert.Null(PushEngine.Plan(g));
+        Assert.Equal(["おかずに使えた?"], PushEngine.PlayedBlockers(g));
+        Assert.Equal(["得点", "おかずに使えた?"], PushEngine.PlayedBlockers(Unplayed(-2, 80, true, "played")));
+    }
+
+    [Fact]
+    public void OtherChanges_AreStillSent_WithoutTouchingPlayed()
+    {
+        var plan = PushEngine.Plan(Unplayed(1, null, true, "played", "cleardate", "hitokoto"))!;
+        Assert.Equal(["hitokoto"], plan.Keys);
+        Assert.Null(plan.Played);
+    }
+
+    [Fact]
+    public void ClearedRating_IsSentTogetherWithPlayed()
+    {
+        var plan = PushEngine.Plan(Unplayed(null, null, true, "played", "okazu"))!;
+        Assert.False(plan.Played);
+        Assert.Equal("-999", plan.FormValues(new EgsConfig())!["data[okazu]"]);
+    }
+
+    [Fact]
+    public void NotBlocked_WhenSiteIsNotPlayed_OrStillPlayedHere()
+    {
+        Assert.Empty(PushEngine.PlayedBlockers(Unplayed(1, null, false, "played")));
+        var played = Unplayed(1, null, true, "played");
+        played.Status = GameStatus.Played;
+        Assert.Empty(PushEngine.PlayedBlockers(played));
+    }
+
+    [Theory]
+    [InlineData(true, false, GameStatus.Unplayed, 1, true)]
+    [InlineData(true, false, GameStatus.Playing, -2, true)]
+    [InlineData(false, true, GameStatus.Unplayed, 1, true)]   // 前に外そうとして、まだ反映できていない
+    [InlineData(false, false, GameStatus.Playing, 1, false)]  // ほかの欄を直しただけ
+    [InlineData(true, false, GameStatus.Dropped, 1, false)]   // 中断は、評価を残す
+    [InlineData(true, false, GameStatus.Unplayed, null, false)]
+    public void AsksToClearRating(bool wasPlayed, bool playedPending, GameStatus after, int? okazu, bool expected) =>
+        Assert.Equal(expected, PushEngine.NeedsOkazuCleared(wasPlayed, playedPending, after, okazu));
+}

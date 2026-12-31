@@ -665,7 +665,7 @@ public partial class EgsClient
     private string ClearDateExpr(string prefix)
     {
         if (!EgsConfig.IsSet(_cfg.PlayedColumn))
-            throw new EgsException("egs_config.json の PlayedColumn が未設定です。");
+            throw new EgsException("「プレイ済の列名」が空欄です。「批評空間連携」タブの「連携の詳細設定」を確認してください。");
         CheckColumnName(_cfg.PlayedColumn);
         if (!EgsConfig.IsSet(_cfg.ClearDateColumn)) return "NULL";
         CheckColumnName(_cfg.ClearDateColumn);

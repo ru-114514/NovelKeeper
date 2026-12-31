@@ -75,8 +75,16 @@
                                     </Border>
                                     <views:CardCover x:Name="Cover" Game="{Binding}" />
 
-                                    <!-- 発売前・購入前の札 -->
-                                    <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+                                    <!-- ♡ 実用性・★ Favorite：付けた印はいつも、付けていない印はマウスを乗せたときだけ出す -->
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6">
+                                        <Button x:Name="UsefulButton" Style="{StaticResource UsefulMarkButton}" Click="Useful_Click" Background="{StaticResource CardBandFill}" Foreground="White"
+                                                Padding="5,4" Margin="0,0,4,0" Opacity="1" Visibility="Hidden" />
+                                        <Button x:Name="FavoriteButton" Style="{StaticResource FavoriteMarkButton}" Click="Favorite_Click" Background="{StaticResource CardBandFill}" Foreground="White"
+                                                Padding="5,4" Opacity="1" Visibility="Hidden" />
+                                    </StackPanel>
+
+                                    <!-- 発売前・購入前の札（印のすぐ下） -->
+                                    <Border x:Name="Badge" CornerRadius="3" Padding="6,1" Margin="6,38,6,6" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
                                         <TextBlock x:Name="BadgeText" Text="{Binding Category}" FontSize="11" FontWeight="Bold" />
                                     </Border>
 
@@ -117,6 +125,14 @@
                                     <Setter TargetName="MemoButton" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="MemoButton" Property="FontWeight" Value="Bold" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IsUseful}" Value="True">
+                                    <Setter TargetName="UsefulButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="UsefulButton" Property="Foreground" Value="{StaticResource UsefulMark}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                    <Setter TargetName="FavoriteButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="FavoriteButton" Property="Foreground" Value="{StaticResource FavoriteMark}" />
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsLaunchUnset}" Value="True">
                                     <Setter TargetName="TargetButton" Property="Visibility" Value="Collapsed" />
                                     <Setter TargetName="LaunchButton" Property="Content" Value="設定" />
@@ -142,6 +158,8 @@
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="Band" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="MemoButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="UsefulButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="FavoriteButton" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Body" Property="RenderTransform" Value="{StaticResource CardLift}" />
                                 </Trigger>
                                 <MultiDataTrigger>
@@ -151,6 +169,8 @@
                                     </MultiDataTrigger.Conditions>
                                     <Setter TargetName="Band" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="MemoButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="UsefulButton" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="FavoriteButton" Property="Visibility" Value="Visible" />
                                     <Setter TargetName="Body" Property="RenderTransform" Value="{StaticResource CardLift}" />
                                 </MultiDataTrigger>
                                 <Trigger Property="IsSelected" Value="True">

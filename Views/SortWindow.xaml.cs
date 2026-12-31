@@ -14,6 +14,7 @@ public partial class SortWindow : Window
         ("ブランド", "Brand"),
         ("起動設定（降順で未設定が先）", "IsLaunchUnset"),
         ("状態（プレイ中→未プレイ→中断→プレイ済）", "StatusOrder"),
+        ("印（♡実用性 → ★Favorite → なし）", "MarkOrder"),
         ("プレイ時間", "TotalSeconds"),
         ("クリア日", "ClearDate"),
         ("発売日", "SellDay"),

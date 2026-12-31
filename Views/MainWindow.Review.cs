@@ -242,7 +242,7 @@ public partial class MainWindow
         // 総プレイ時間（批評空間に送る値）が、補正した計測時間とずれたら、入れ直すか聞く
         if (_db.Get(g.Id) is { } fresh && fresh.TotalSeconds > 0 && fresh.Review.TotalPlayTime is int current)
         {
-            var hours = Math.Max(1, (int)Math.Round(fresh.TotalSeconds / 3600.0));
+            var hours = SummaryCalculator.WholeHours(fresh.TotalSeconds);
             if (hours != current &&
                 MessageBox.Show(this, $"総プレイ時間の欄は {current} 時間ですが、補正後の計測時間は {hours} 時間（{Game.Clock(fresh.TotalSeconds)}）です。\n\n" +
                                       $"総プレイ時間の欄を {hours} 時間に入れ直しますか？\n（入れ直したあと、「保存」を押すと批評空間にも反映されます）",
@@ -258,7 +258,7 @@ public partial class MainWindow
             MessageBox.Show("この作品は、まだプレイ時間の記録がありません。", "総プレイ時間");
             return;
         }
-        TotalPlayTimeBox.Text = Math.Max(1, (int)Math.Round(g.TotalSeconds / 3600.0)).ToString();
+        TotalPlayTimeBox.Text = SummaryCalculator.WholeHours(g.TotalSeconds).ToString();
     }
 
     private void DetailExpander_Changed(object sender, RoutedEventArgs e)

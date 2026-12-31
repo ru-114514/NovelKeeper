@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using NovelKeeper.Services;
+using static NovelKeeper.Views.ViewHelpers;
 
 namespace NovelKeeper.Views;
 
@@ -90,7 +91,7 @@ public sealed class LaunchCheckWindow : Window
             var dlg = new OpenFileDialog
             {
                 Title = $"起動するファイルを選んでください：{item.Title}",
-                Filter = "実行ファイル・ショートカット (*.exe;*.lnk;*.url;*.bat)|*.exe;*.lnk;*.url;*.bat|すべてのファイル (*.*)|*.*",
+                Filter = LaunchFileFilter,
                 DereferenceLinks = false,
             };
             if (dlg.ShowDialog(this) != true) return;

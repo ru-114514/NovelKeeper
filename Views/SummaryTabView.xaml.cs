@@ -122,7 +122,7 @@ public partial class SummaryTabView : UserControl
         if (r.PeakHour is int peak) parts.Add($"よく遊ぶ時間帯：{peak}時台");
         if (r.DayCount > 1 && SummaryExtras.LongestStreak(r.DailySeconds, r.From, r.To) is { Days: > 0 } streak)
             parts.Add($"最長の連続：{streak.Days}日（{streak.Start:M/d}〜{streak.End:M/d}）");
-        SummaryHighlights.ToolTip = "連続は、1日の合計が10分以上プレイした日が続いた数です";
+        SummaryHighlights.ToolTip = "連続は1日に合計10分以上プレイした日が続いた日数です";
         SummaryHighlights.Text = string.Join("　／　", parts);
         SummaryHighlights.Visibility = parts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         SummaryChartTitle.Text = r.IsHourly ? "時間帯別のプレイ時間（0:00〜23:59）"
@@ -235,73 +235,10 @@ public partial class SummaryTabView : UserControl
             return;
         }
 
-        // 期間にかかる月を並べる。長い期間は、直近12か月だけ表示する
-        const int maxMonths = 12;
-        var firstMonth = new DateTime(r.From.Year, r.From.Month, 1);
-        var lastMonth = new DateTime(r.To.Year, r.To.Month, 1);
-        var cut = false;
-        if (((lastMonth.Year - firstMonth.Year) * 12 + lastMonth.Month - firstMonth.Month) >= maxMonths)
-        {
-            firstMonth = lastMonth.AddMonths(-(maxMonths - 1));
-            cut = true;
-        }
-        var from = r.From > firstMonth ? r.From : firstMonth;
-        SummaryCalendarTitle.Text = "遊んだ日（濃いほど長い）" + (cut ? "　※直近12か月を表示" : "");
-
-        var max = 0d;
-        for (var d = from; d <= r.To; d = d.AddDays(1)) max = Math.Max(max, r.DailySeconds.GetValueOrDefault(d));
-
-        const double cellW = 32, cellH = 26;
-        for (var m = firstMonth; m <= lastMonth; m = m.AddMonths(1))
-        {
-            // 月ごとの一般的なカレンダー（日〜土を横に並べ、週ごとに下へ）
-            var grid = new Grid();
-            for (var i = 0; i < 7; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(cellW) });
-            for (var i = 0; i < 7; i++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(cellH) });
-
-            for (var i = 0; i < 7; i++)
-            {
-                var head = new TextBlock
-                {
-                    Text = "日月火水木金土"[i].ToString(), FontSize = 11, Opacity = 0.7,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                };
-                Grid.SetColumn(head, i);
-                grid.Children.Add(head);
-            }
-
-            var offset = (int)m.DayOfWeek;
-            var days = DateTime.DaysInMonth(m.Year, m.Month);
-            for (var day = 1; day <= days; day++)
-            {
-                var d = m.AddDays(day - 1);
-                var inRange = d >= from && d <= r.To;
-                var v = inRange ? r.DailySeconds.GetValueOrDefault(d) : 0;
-                var level = v < 1 ? 0 : v / max <= 0.25 ? 1 : v / max <= 0.5 ? 2 : v / max <= 0.75 ? 3 : 4;
-                var tip = $"{d:yyyy/MM/dd}（{SummaryCalculator.Weekday(d)}）\n" +
-                          (!inRange ? "期間の外" : v < 1 ? "プレイなし" : SummaryCalculator.FormatDuration(v));
-                var box = new Border
-                {
-                    Margin = new Thickness(1), CornerRadius = new CornerRadius(3), ToolTip = tip,
-                    Background = inRange ? CalendarBrushes[level] : Brushes.Transparent,
-                    BorderThickness = new Thickness(d == DateTime.Today ? 1.5 : 0), BorderBrush = BarBrush, // 今日は枠を付ける
-                    Child = new TextBlock
-                    {
-                        Text = day.ToString(), FontSize = 11, Opacity = inRange ? 0.95 : 0.35,
-                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                    },
-                };
-                Grid.SetColumn(box, (offset + day - 1) % 7);
-                Grid.SetRow(box, (offset + day - 1) / 7 + 1);
-                grid.Children.Add(box);
-            }
-
-            // 外側に年/月
-            var block = new StackPanel { Margin = new Thickness(0, 0, 18, 12) };
-            block.Children.Add(new TextBlock { Text = $"{m.Year}年{m.Month}月", FontWeight = FontWeights.Bold, Margin = new Thickness(2, 0, 0, 2) });
-            block.Children.Add(grid);
-            panel.Children.Add(block);
-        }
+        var calendar = PlayCalendar.Of(r.From, r.To, r.DailySeconds);
+        SummaryCalendarTitle.Text = calendar.Caption;
+        foreach (var month in calendar.Months())
+            panel.Children.Add(CalendarMonth.Build(calendar, month, r.DailySeconds, titleSize: null, withTips: true));
     }
 
     // ================================================================

@@ -97,6 +97,41 @@ public sealed class DatabaseTests : IDisposable
         Assert.Equal("メモ", new Database(path).Get(g.Id)!.PlayMemo);
     }
 
+    [Fact]
+    public void MarksAndMeasure_AreKept_WhenOtherItemsAreSavedOrSynced()
+    {
+        var db = NewDb(out var path);
+        var g = new Game { Title = "A", EgsId = 1 };
+        db.Insert(g);
+        db.SetMarks(g.Id, useful: true, favorite: true);
+        db.SetMeasure(g.Id, false);
+
+        g.MyScore = 80; // 印と測定を変える前に読んだ、古い内容のまま保存する
+        db.Update(g);
+        db.UpdateFromSync([g]);
+        db.UpdateSyncState(g);
+        db.SaveImport([g], []);
+
+        var saved = new Database(path).Get(g.Id)!;
+        Assert.Equal((80, true, true, (bool?)false), (saved.MyScore, saved.IsUseful, saved.IsFavorite, saved.Measure));
+        db.SetMeasure(g.Id, null);
+        Assert.Null(db.Get(g.Id)!.Measure);
+    }
+
+    [Fact]
+    public void DatabaseOfVersion4_GetsTheMarksAndMeasureColumns()
+    {
+        var db = NewDb(out var path);
+        var a = new Game { Title = "A", Status = GameStatus.Played, MyScore = 70 };
+        db.Insert(a);
+        db.AddSession(a.Id, new DateTime(2026, 1, 1), new DateTime(2026, 1, 1, 1, 0, 0), 3600);
+        Scalar(path, "ALTER TABLE games DROP COLUMN is_useful; ALTER TABLE games DROP COLUMN is_favorite; ALTER TABLE games DROP COLUMN measure; PRAGMA user_version = 4; SELECT 1");
+
+        var g = new Database(path).GetAll().Single();
+        Assert.Equal(("A", 70, 3600L), (g.Title, g.MyScore, g.TotalSeconds)); // 元の内容と記録は残る
+        Assert.Equal((false, false, (bool?)null, false), (g.IsUseful, g.IsFavorite, g.Measure, g.IsMeasured)); // プレイ済は測らない
+    }
+
     private static long Scalar(string path, string sql)
     {
         using var c = new SqliteConnection($"Data Source={path}");
@@ -129,7 +164,7 @@ public sealed class DatabaseTests : IDisposable
         var db = new Database(path);
         var g = Assert.Single(db.GetAll());
         Assert.Equal(@"C:\a.exe", Assert.Single(g.Targets).Path); // 以前の「実行ファイル1つ」の設定が、起動するものに移る
-        Assert.Equal(4, Scalar(path, "PRAGMA user_version"));
+        Assert.Equal(5, Scalar(path, "PRAGMA user_version"));
 
         // 移したあとは、開き直しても作り変えない（外した起動先が、また足されることはない）
         db.DeleteTarget(g.Targets[0].Id);

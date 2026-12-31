@@ -32,6 +32,7 @@ public sealed class PlayTimeTracker : IDisposable
 
     public event Action<long, string>? SessionStarted;          // 作品ID, タイトル
     public event Action<long, string, double>? SessionEnded;    // 作品ID, タイトル, 秒数
+    public event Action<long>? UnrecordedEnded;                 // 測定オフのまま終わった作品ID
     public event Action<IReadOnlyList<ActiveSessionInfo>>? Ticked;
 
     public PlayTimeTracker(Database db, EgsConfig cfg)
@@ -169,6 +170,7 @@ public sealed class PlayTimeTracker : IDisposable
 
         foreach (var (id, title) in update.Started) SessionStarted?.Invoke(id, title);
         foreach (var (id, title, sec) in update.Ended) SessionEnded?.Invoke(id, title, sec);
+        foreach (var id in update.EndedUnrecorded) UnrecordedEnded?.Invoke(id);
         Ticked?.Invoke(update.Active);
     }
 

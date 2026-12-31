@@ -5,174 +5,9 @@ using static NovelKeeper.Views.ViewHelpers;
 
 namespace NovelKeeper.Views;
 
-/// <summary>メイン画面のうち、詳細の編集・保存と、批評空間との連動（反映・同期・一括取り込み）を担当する部分</summary>
+/// <summary>メイン画面のうち、批評空間との連動（反映・同期・一括取り込み）を担当する部分</summary>
 public partial class MainWindow
 {
-    // ================================================================
-    // 詳細の編集・保存
-    // ================================================================
-
-    private void PlayedCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_loadingDetail) return;
-        var played = PlayedCheck.IsChecked == true;
-        StatusBox.IsEnabled = !played;
-        if (played && ClearDatePicker.SelectedDate == null)
-            ClearDatePicker.SelectedDate = DateTime.Today; // クリア日の初期値は今日
-    }
-
-    private void Save_Click(object sender, RoutedEventArgs e)
-    {
-        if (_detailGameId is long id && SaveDetail()) PushAfterSave(id);
-    }
-
-    /// <summary>詳細欄の内容を検査して、ツールに保存する。入力エラーや「いいえ」で保存しなかったときは false</summary>
-    private bool SaveDetail()
-    {
-        var g = FindInList(_detailGameId);
-        if (g == null) return false;
-
-        // 任意評価基準：項目別の採点にエラーがあれば、赤字で知らせて保存しない（批評空間にも送らない）
-        var scoreCheck = CheckScoreItemsForSave();
-        if (scoreCheck == null) return false;
-
-        // 得点のチェック（空欄は「未入力」）。項目別の採点があるときは、その合計が得点になる
-        int? score = null;
-        var scoreText = scoreCheck.AnyEntered ? scoreCheck.Total!.Value.ToString() : ScoreBox.Text.Trim();
-
-        // 得点だけ入れてあった作品に、初めて項目別の点数を入れるときは、得点が合計に置き換わることを確かめる
-        if (scoreCheck.AnyEntered && g.MyScore != null && !ScoreItemRules.HasItemScores(g.Review) && g.MyScore != scoreCheck.Total &&
-            MessageBox.Show($"「{g.Title}」の得点（{g.MyScore}）は、項目の合計（{scoreCheck.Total}）に置き換わります。\n\n" +
-                            "批評空間に反映すると、批評空間側の得点も変わります。\n続けますか？\n（［いいえ］で保存を中止します）",
-                "得点の置き換え", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return false;
-
-        if (scoreText != "")
-        {
-            if (!int.TryParse(scoreText, out var sv) || sv < 0 || sv > 100)
-            {
-                MessageBox.Show("得点は 0～100 の整数で入力してください。", "入力エラー");
-                return false;
-            }
-            score = sv;
-        }
-
-        // 得点を消す操作は、批評空間側の得点も消えるので、先に確かめる（誤って空欄にしたときに備えて）
-        if (g.EgsId != null && g.MyScore != null && score == null &&
-            MessageBox.Show($"「{g.Title}」の得点（{g.MyScore}）を空欄にします。\n\n" +
-                            "批評空間に反映すると、批評空間側の得点も消えます。\n続けますか？\n（［いいえ］で保存を中止します）",
-                "得点を空欄にする", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return false;
-
-        // 購入額（円。任意。カンマ・円記号は無視する。空欄は「未入力」）
-        int? price = null;
-        var priceText = PriceBox.Text.Replace(",", "").Replace("，", "").Replace("円", "").Replace("¥", "").Replace("￥", "").Trim();
-        if (priceText != "")
-        {
-            if (!int.TryParse(priceText, out var pv) || pv < 0 || pv > 99_999_999)
-            {
-                MessageBox.Show("購入額は 0～99,999,999 の整数（円）で入力してください。", "入力エラー");
-                return false;
-            }
-            price = pv;
-        }
-
-        // 得点登録フォームのその他の項目
-        var review = ReadReviewFromUi(g);
-        if (review == null) return false;
-        ApplyScoreItemsToReview(review, scoreCheck);
-
-        var before = SavedState.Of(g);
-        g.Review = review;
-        g.MyScore = score;
-        g.Price = price; // ツールだけに保存（批評空間には送らない）
-        g.EgsRegistered = RegisteredPicker.SelectedDate?.Date;
-
-        // 起動するもの（TargetGrid）は、変更したその場で保存しているので、ここでは扱わない
-        g.ClearDate = ClearDatePicker.SelectedDate?.Date;
-        g.Status = PlayedCheck.IsChecked == true
-            ? GameStatus.Played
-            : StatusBox.SelectedIndex switch
-            {
-                1 => GameStatus.Playing,
-                2 => GameStatus.Dropped,
-                _ => GameStatus.Unplayed,
-            };
-        if (g.EgsId != null) g.PendingReview.UnionWith(PushEngine.ChangedKeys(before, g)); // 反映するまで「未反映」として覚えておく
-        _db.Update(g);
-        DropDetailEdits();
-        Reload();
-        StatusText.Text = "保存しました";
-        return true;
-    }
-
-    /// <summary>保存した内容を、設定に合わせて批評空間に反映する</summary>
-    private async void PushAfterSave(long gameId)
-    {
-        if (_db.Get(gameId) is not { } g) return;
-        if (g.EgsId == null || g.PendingReview.Count == 0) return;
-        if (PushOnSaveCheck.IsChecked != true)
-        {
-            StatusText.Text = "保存しました（批評空間には未反映です。次の同期で反映します）";
-            return;
-        }
-        if (!BeginEgsWork(lockDetail: false, quiet: true))
-        {
-            StatusText.Text = "保存しました（批評空間と通信中のため、反映は次の同期で行います）";
-            return;
-        }
-        try
-        {
-            await PushToEgsAsync(gameId);
-        }
-        finally
-        {
-            EndEgsWork();
-        }
-    }
-
-    /// <summary>
-    /// 未反映の変更を捨てる。批評空間が反映を受け付けなかったとき（例：得点が残っていてプレイ済を外せない）や、
-    /// 批評空間のサイトで直接変更したときに、ツールの古い内容で批評空間の内容が上書きされ続けないようにする
-    /// </summary>
-    private void DiscardPending_Click(object sender, RoutedEventArgs e)
-    {
-        if (Selected is not Game selected) return;
-        var g = _db.Get(selected.Id);
-        if (g == null || g.PendingReview.Count == 0) return;
-
-        var labels = string.Join("、", g.PendingReview.Select(PendingLabel));
-        if (MessageBox.Show($"「{g.Title}」の未反映の変更（{labels}）を破棄します。\n\n" +
-                            "ツールで変更したこれらの内容は、批評空間に送られなくなります。\n" +
-                            "次に「批評空間と同期」を押すと、批評空間の内容がツールに取り込まれます。\n\n続けますか？",
-                "未反映の変更を破棄", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-
-        g.PendingReview.Clear();
-        _db.UpdateSyncState(g);
-        Reload(); // 詳細欄に書きかけの内容は残す（捨てるのは、未反映の印だけ）
-        StatusText.Text = $"未反映の変更を破棄しました：{g.Title}（「批評空間と同期」で、批評空間の内容を取り込めます）";
-    }
-
-    private void OpenEgsPage_Click(object sender, RoutedEventArgs e)
-    {
-        if (Selected?.EgsId is int id) OpenUrl(_egs.GamePageUrl(id));
-    }
-
-    private void Delete_Click(object sender, RoutedEventArgs e)
-    {
-        var g = Selected;
-        if (g == null) return;
-        var ok = MessageBox.Show($"「{g.Title}」を一覧から削除しますか？\n（プレイ時間の記録も消えます。批評空間側は変わりません）",
-            "確認", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (ok != MessageBoxResult.Yes) return;
-        _db.Delete(g.Id);
-        Reload();
-    }
-
-    // ================================================================
-    // 批評空間との連動
-    // ================================================================
-
     /// <summary>
     /// ツール → 批評空間：まだ反映していない項目（PendingReview）だけを送り、読み直して確認する。
     ///  - 送る直前と確認の後に、作品を DB から読み直す（通信中に画面で保存された内容を、古い内容で上書きしないため）
@@ -181,7 +16,12 @@ public partial class MainWindow
     private async Task<bool> PushToEgsAsync(long gameId)
     {
         var g = _db.Get(gameId);
-        if (g == null || PushEngine.Plan(g) is not { } plan) return true;
+        if (g == null) return true;
+        if (PushEngine.Plan(g) is not { } plan)
+        {
+            if (PlayedHeldText(g) is { } why) StatusText.Text = $"{g.Title}：{why}";
+            return true;
+        }
 
         try
         {
@@ -233,14 +73,21 @@ public partial class MainWindow
             : notYet.Count == 0
                 ? $"批評空間に反映しました：{g.Title}"
                 : $"送信しましたが、反映を確認できなかった項目があります：{string.Join("、", notYet.Select(PendingLabel))}（次の同期でまた反映します）";
+        if (PlayedHeldText(fresh) is { } held) StatusText.Text += $"／{held}";
         return true;
     }
+
+    /// <summary>批評空間のプレイ済を外せないので送っていないときの、理由と直し方（送っていれば null）</summary>
+    private static string? PlayedHeldText(Game g) =>
+        PushEngine.PlayedBlockers(g) is { Count: > 0 } left
+            ? $"「{string.Join("」「", left)}」が残っているため、批評空間のプレイ済を外せません（空欄にして保存すると反映できます）"
+            : null;
 
     /// <summary>未反映の項目の、画面での名前</summary>
     private static string PendingLabel(string key) => key switch
     {
         "played" => "プレイ済",
-        "cleardate" => "終了日",
+        "cleardate" => "クリア日",
         "score" => "得点",
         _ => Review.Keys.FirstOrDefault(k => k.Key == key).Label ?? key,
     };
@@ -298,25 +145,31 @@ public partial class MainWindow
         catch (Exception ex) { Log.Warn("同期の記録を保存できませんでした", ex); } // 保存できなくても同期は続ける
     }
 
+    /// <summary>
+    /// 同期・一括取り込みを始めてよければ、批評空間のユーザーIDを返す。ログイン情報がない・続けて押せない時間の間なら、知らせて null
+    /// （どちらも重い問い合わせなので、続けて押せない時間は共通にする）
+    /// </summary>
+    private string? UserReadyToLoad(string action)
+    {
+        if (CredentialStore.Load() is not { } cred)
+        {
+            MessageBox.Show("先に「ログイン設定」タブで、批評空間のIDとパスワードを登録してください。");
+            return null;
+        }
+        if (SyncCooldownLeft() is not TimeSpan left) return cred.User;
+        StatusText.Text = $"続けての{action}は、あと {Math.Ceiling(left.TotalSeconds):0} 秒たってから行えます（批評空間への負荷を避けるため）";
+        UpdateSyncTooltip();
+        return null;
+    }
+
     /// <summary>批評空間 → ツール：自分の記録を読み込んで突き合わせる</summary>
     private async void Sync_Click(object sender, RoutedEventArgs e)
     {
-        var cred = CredentialStore.Load();
-        if (cred == null)
-        {
-            MessageBox.Show("先に「ログイン設定」タブで、批評空間のIDとパスワードを登録してください。");
-            return;
-        }
-        if (SyncCooldownLeft() is TimeSpan left)
-        {
-            StatusText.Text = $"続けての同期は、あと {Math.Ceiling(left.TotalSeconds):0} 秒たってから押せます（批評空間への負荷を避けるため）";
-            UpdateSyncTooltip();
-            return;
-        }
+        if (UserReadyToLoad("同期") is not { } uid) return;
         if (_cfg.LastSyncAt is DateTime last && DateTime.Now - last is { } ago && ago >= TimeSpan.Zero && ago < SyncRepeatWarning)
         {
             var minutes = Math.Max(1, (int)ago.TotalMinutes);
-            var ans = MessageBox.Show($"前回の同期から {minutes} 分しかたっていません。\n批評空間に負荷がかかるため、続けて何度も押さないでください。\n\nもう一度同期しますか？",
+            var ans = MessageBox.Show($"前回の同期から {minutes} 分しかたっていません。\n批評空間に負荷がかかるため、続けての同期は控えてください。\n\nもう一度同期しますか？",
                 "同期の確認", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             if (ans != MessageBoxResult.Yes) return;
         }
@@ -324,7 +177,7 @@ public partial class MainWindow
         try
         {
             RecordSyncAttempt();
-            await SyncAsync(cred.Value.User);
+            await SyncAsync(uid);
         }
         finally
         {
@@ -412,7 +265,11 @@ public partial class MainWindow
         ReportScoreMismatches(scoredBefore);
 
         // ---- ツールの内容を批評空間に反映する ----
-        var toPush = _db.GetAll().Where(x => x.EgsId != null && x.PendingReview.Count > 0).ToList();
+        var pending = _db.GetAll().Where(x => x.EgsId != null && x.PendingReview.Count > 0).ToList();
+        var held = pending.Where(x => PushEngine.PlayedBlockers(x).Count > 0).ToList();
+        if (held.Count > 0)
+            StatusText.Text += $"／プレイ済を外せない作品が {held.Count} 件あります：{string.Join("、", held.Take(3).Select(x => x.Title))}{(held.Count > 3 ? " ほか" : "")}（理由は詳細欄で確認できます）";
+        var toPush = pending.Where(x => PushEngine.Plan(x) != null).ToList(); // 外せないと分かっているプレイ済だけの作品は、送り直さない
         if (toPush.Count == 0) return;
         var ok = MessageBox.Show(
             $"ツール側の内容を批評空間に反映する作品が {toPush.Count} 件あります。\n\n" +
@@ -430,20 +287,7 @@ public partial class MainWindow
     /// <summary>批評空間 → ツール：自分が登録している作品をまとめて一覧に追加する</summary>
     private async void ImportAll_Click(object sender, RoutedEventArgs e)
     {
-        var cred = CredentialStore.Load();
-        if (cred == null)
-        {
-            MessageBox.Show("先に「ログイン設定」タブで、批評空間のIDとパスワードを登録してください。");
-            return;
-        }
-
-        // 同期と共通の制限（重い問い合わせを続けて送らない）
-        if (SyncCooldownLeft() is TimeSpan left)
-        {
-            StatusText.Text = $"続けての取り込みは、あと {Math.Ceiling(left.TotalSeconds):0} 秒たってから行えます（批評空間への負荷を避けるため）";
-            UpdateSyncTooltip();
-            return;
-        }
+        if (UserReadyToLoad("取り込み") is not { } uid) return;
 
         var dlg = new ImportWindow { Owner = this };
         if (dlg.ShowDialog() != true) return;
@@ -457,7 +301,7 @@ public partial class MainWindow
             try
             {
                 StatusText.Text = "批評空間から読み込み中…";
-                myGames = await _egs.GetMyGamesAsync(cred.Value.User, scope);
+                myGames = await _egs.GetMyGamesAsync(uid, scope);
             }
             catch (Exception ex)
             {
@@ -474,7 +318,7 @@ public partial class MainWindow
             try
             {
                 StatusText.Text = "感想などを読み込み中…";
-                reviews = await _egs.GetReviewsAsync(cred.Value.User);
+                reviews = await _egs.GetReviewsAsync(uid);
             }
             catch (Exception ex)
             {
@@ -511,7 +355,7 @@ public partial class MainWindow
                 $"{added} 件を追加しました。\n" +
                 $"すでに一覧にあった {skipped} 件のうち、得点が未入力だった {scoreFilled} 件に批評空間の得点を入れました。\n" +
                 "（プレイ済・クリア日などの状態をそろえたいときは「批評空間と同期」を押してください）\n\n" +
-                "起動するには、各作品の実行ファイルを右側の詳細欄で設定してください。",
+                "起動するには、各作品の実行ファイルを詳細欄で設定してください。",
                 "一括取り込み");
         }
         finally
@@ -519,5 +363,4 @@ public partial class MainWindow
             EndEgsWork();
         }
     }
-
 }

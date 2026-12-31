@@ -36,6 +36,10 @@ internal static class ViewHelpers
         Freeze(new SolidColorBrush(Color.FromArgb(0xFF, 0x4C, 0x8D, 0xFF))),
     };
 
+    /// <summary>起動するファイルを選ぶ画面の、ファイルの種類</summary>
+    public const string LaunchFileFilter =
+        "実行ファイル・ショートカット (*.exe;*.lnk;*.url;*.bat)|*.exe;*.lnk;*.url;*.bat|すべてのファイル (*.*)|*.*";
+
     public static Brush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
 
     /// <summary>親の部品（文字の一部などの場合は、見た目の部品ではないので別の方法でたどる）</summary>

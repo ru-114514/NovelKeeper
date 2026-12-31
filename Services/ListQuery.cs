@@ -20,11 +20,12 @@ public static class ListQuery
     /// 絞り込みと検索の両方に合う作品。
     /// keepId は、条件に合わなくても残す作品（詳細欄で編集中のもの。一覧から消えると保存できなくなるため）
     /// </summary>
-    public static List<Game> Apply(IReadOnlyList<Game> every, ListFilter filter, string search, bool showBeforePurchase, long? keepId = null)
+    public static List<Game> Apply(IReadOnlyList<Game> every, ListFilter filter, string search, bool showBeforePurchase, long? keepId = null,
+        bool usefulOnly = false, bool favoriteOnly = false)
     {
         var tokens = Tokens(search);
         return every
-            .Where(g => g.Id == keepId || (InFilter(g, filter, showBeforePurchase) && MatchesTokens(g, tokens)))
+            .Where(g => g.Id == keepId || (InFilter(g, filter, showBeforePurchase) && (!usefulOnly || g.IsUseful) && (!favoriteOnly || g.IsFavorite) && MatchesTokens(g, tokens)))
             .ToList();
     }
 

@@ -456,72 +456,15 @@ public partial class PostTabView
     {
         if (r.DayCount < 2) return PostText("期間が2日以上のときに表示します", 13, opacity: 0.7);
 
-        const int maxMonths = 12;
-        var firstMonth = new DateTime(r.From.Year, r.From.Month, 1);
-        var lastMonth = new DateTime(r.To.Year, r.To.Month, 1);
-        var cut = false;
-        if (((lastMonth.Year - firstMonth.Year) * 12 + lastMonth.Month - firstMonth.Month) >= maxMonths)
-        {
-            firstMonth = lastMonth.AddMonths(-(maxMonths - 1));
-            cut = true;
-        }
-        var from = r.From > firstMonth ? r.From : firstMonth;
-
-        var max = 0d;
-        for (var d = from; d <= r.To; d = d.AddDays(1)) max = Math.Max(max, r.DailySeconds.GetValueOrDefault(d));
-
-        const double cellW = 32, cellH = 26;
+        var calendar = PlayCalendar.Of(r.From, r.To, r.DailySeconds);
         Panel wrap = panel.ViewColumns > 0
             ? new System.Windows.Controls.Primitives.UniformGrid { Columns = panel.ViewColumns }
             : new WrapPanel();
-        for (var m = firstMonth; m <= lastMonth; m = m.AddMonths(1))
-        {
-            var grid = new Grid();
-            for (var i = 0; i < 7; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(cellW) });
-            for (var i = 0; i < 7; i++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(cellH) });
-
-            for (var i = 0; i < 7; i++)
-            {
-                var head = PostText("日月火水木金土"[i].ToString(), 11, opacity: 0.7);
-                head.HorizontalAlignment = HorizontalAlignment.Center;
-                head.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(head, i);
-                grid.Children.Add(head);
-            }
-
-            var offset = (int)m.DayOfWeek;
-            var days = DateTime.DaysInMonth(m.Year, m.Month);
-            for (var day = 1; day <= days; day++)
-            {
-                var d = m.AddDays(day - 1);
-                var inRange = d >= from && d <= r.To;
-                var v = inRange ? r.DailySeconds.GetValueOrDefault(d) : 0;
-                var level = v < 1 ? 0 : v / max <= 0.25 ? 1 : v / max <= 0.5 ? 2 : v / max <= 0.75 ? 3 : 4;
-                var number = PostText(day.ToString(), 11, opacity: inRange ? 0.95 : 0.35);
-                number.HorizontalAlignment = HorizontalAlignment.Center;
-                number.VerticalAlignment = VerticalAlignment.Center;
-                var box = new Border
-                {
-                    Margin = new Thickness(1), CornerRadius = new CornerRadius(3),
-                    Background = inRange ? CalendarBrushes[level] : Brushes.Transparent,
-                    BorderThickness = new Thickness(d == DateTime.Today ? 1.5 : 0), BorderBrush = BarBrush, // 今日は枠を付ける
-                    Child = number,
-                };
-                Grid.SetColumn(box, (offset + day - 1) % 7);
-                Grid.SetRow(box, (offset + day - 1) / 7 + 1);
-                grid.Children.Add(box);
-            }
-
-            var block = new StackPanel { Margin = new Thickness(0, 0, 18, 12) };
-            var title = PostText($"{m.Year}年{m.Month}月", 14, bold: true);
-            title.Margin = new Thickness(2, 0, 0, 2);
-            block.Children.Add(title);
-            block.Children.Add(grid);
-            wrap.Children.Add(block);
-        }
+        foreach (var month in calendar.Months())
+            wrap.Children.Add(CalendarMonth.Build(calendar, month, r.DailySeconds, titleSize: 14, withTips: false));
 
         var p = new StackPanel();
-        p.Children.Add(PostText("遊んだ日（濃いほど長い）" + (cut ? "　※直近12か月を表示" : ""), 11, opacity: 0.7));
+        p.Children.Add(PostText(calendar.Caption, 11, opacity: 0.7));
         wrap.Margin = new Thickness(0, 6, 0, 0);
         p.Children.Add(wrap);
         return p;

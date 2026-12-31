@@ -201,7 +201,7 @@ public partial class PostTabView
 
     private record PostPickResult(HashSet<long> All, List<long> Checked);
 
-    /// <summary>作品のチェック一覧ダイアログ（すべて選択／すべてクリアは左下）。OK なら一覧の全 ID と、☑の ID を返す</summary>
+    /// <summary>作品のチェック一覧ダイアログ（すべて選択／すべて解除は左下）。OK なら一覧の全 ID と、☑の ID を返す</summary>
     private PostPickResult? ShowPostPickDialog(string title, string header, IReadOnlyList<(long Id, string Text, bool Checked)> items, string emptyText)
     {
         var list = new StackPanel();
@@ -222,7 +222,7 @@ public partial class PostTabView
         var ok = new Button { Content = "OK", Padding = new Thickness(18, 3, 18, 3), IsDefault = true };
         var cancel = new Button { Content = "キャンセル", Padding = new Thickness(14, 3, 14, 3), IsCancel = true };
         var selectAll = new Button { Content = "すべて選択", Padding = new Thickness(12, 3, 12, 3) };
-        var clearAll = new Button { Content = "すべてクリア", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(6, 0, 0, 0) };
+        var clearAll = new Button { Content = "すべて解除", Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(6, 0, 0, 0) };
         selectAll.Click += (_, _) => boxes.ForEach(b => b.Box.IsChecked = true);
         clearAll.Click += (_, _) => boxes.ForEach(b => b.Box.IsChecked = false);
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -282,7 +282,7 @@ public partial class PostTabView
             && (text.Length == 0 || p.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase));
         view.Refresh();
         PostSetPickLabel.Text = $"優先したい作品（未プレイ・プレイ中から。ダブルクリックか「追加」で下の一覧へ）";
-        PostSetChosenLabel.Text = $"選んだ作品（{_postChosen.Count} / {PostLayout.MaxPriorityGames} 件。ドラッグか ▲▼ で並び替え、× で外す）";
+        PostSetChosenLabel.Text = $"選んだ作品（{_postChosen.Count} / {PostLayout.MaxPriorityGames} 本。ドラッグか ▲▼ で並び替え、× で外す）";
     }
 
     private void PostSetSearch_Changed(object sender, TextChangedEventArgs e)
@@ -294,7 +294,7 @@ public partial class PostTabView
     private void PostPickAdd(PostPick pick)
     {
         if (_postChosen.Count >= PostLayout.MaxPriorityGames)
-        { ShowPostSettingsError($"優先したい作品は、{PostLayout.MaxPriorityGames} 件までです。"); return; }
+        { ShowPostSettingsError($"優先したい作品は {PostLayout.MaxPriorityGames} 本までです。"); return; }
         _postChosen.Add(new PostPick { Id = pick.Id, Title = pick.Title });
         RefreshPostCandidates();
     }
@@ -389,7 +389,7 @@ public partial class PostTabView
         }
         var picks = _postChosen.Select(p => p.Id).ToList();
         if (kind == PostPanelKind.Priority && picks.Count > PostLayout.MaxPriorityGames)
-        { ShowPostSettingsError($"優先したい作品は、{PostLayout.MaxPriorityGames} 件までです（いま {picks.Count} 件）。"); return; }
+        { ShowPostSettingsError($"優先したい作品は {PostLayout.MaxPriorityGames} 本までです（いま {picks.Count} 本）。"); return; }
 
         // 種類を変えると、タイトルの「全カラム幅」の決まりが変わるので、先に種類を入れて試す
         var oldKind = panel.Kind;

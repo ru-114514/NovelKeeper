@@ -19,7 +19,8 @@ public interface ISessionStore
 public record SessionUpdate(
     IReadOnlyList<(long GameId, string Title)> Started,
     IReadOnlyList<(long GameId, string Title, double Seconds)> Ended,
-    IReadOnlyList<ActiveSessionInfo> Active);
+    IReadOnlyList<ActiveSessionInfo> Active,
+    IReadOnlyList<long> EndedUnrecorded); // 測定オフのまま終わった作品
 
 /// <summary>
 /// プレイ時間の計測の状態管理。一定間隔で「いま起動中の作品」を受け取り、
@@ -44,6 +45,8 @@ public sealed class SessionBook(ISessionStore store)
         public double Seconds;
         public int Misses;
         public bool Counting;
+        /// <summary>記録しているか（測定オフの作品は、起動中と分かるだけで記録しない）</summary>
+        public bool Recording;
         public DateTime LastSaved;
         /// <summary>直前の確認での「操作がない時間」（これが減ったら、操作があったということ）</summary>
         public double LastIdleSeconds;
@@ -77,26 +80,28 @@ public sealed class SessionBook(ISessionStore store)
     {
         var started = new List<(long, string)>();
         var ended = new List<(long, string, double)>();
+        var endedUnrecorded = new List<long>();
 
         foreach (var (gameId, (game, pids)) in running)
         {
             if (!_active.TryGetValue(gameId, out var s))
             {
                 // 新しく起動した
-                _active[gameId] = new Session
-                {
-                    GameId = gameId,
-                    Title = game.Title,
-                    LastSaved = now,
-                    Counting = true,
-                    SessionId = store.AddSession(gameId, now, now, 0),
-                };
-                store.SetPlayingIfUnplayed(gameId);
-                started.Add((gameId, game.Title));
+                _active[gameId] = s = new Session { GameId = gameId, Title = game.Title };
+                if (game.IsMeasured) StartRecording(s);
                 continue;
             }
 
             s.Misses = 0;
+
+            // 起動中に、測定のオン・オフが変わった
+            if (game.IsMeasured != s.Recording)
+            {
+                if (game.IsMeasured) StartRecording(s);
+                else StopRecording(s, now);
+                continue;
+            }
+            if (!s.Recording) continue;
 
             // 操作があった（操作がない時間が減った）ら、新しい「操作がない時間」の数え直し
             if (idleSeconds < s.LastIdleSeconds) { s.IdleStreakCounted = 0; s.IdleSubtracted = false; }
@@ -127,12 +132,24 @@ public sealed class SessionBook(ISessionStore store)
         foreach (var s in _active.Values.Where(x => !running.ContainsKey(x.GameId)).ToList())
         {
             if (++s.Misses < MissesToEnd) continue;
+            var recorded = s.Recording;
             Finish(s, now);
+            if (!recorded) { endedUnrecorded.Add(s.GameId); continue; }
             ended.Add((s.GameId, s.Title, s.Seconds));
         }
 
-        var active = _active.Values.Select(x => new ActiveSessionInfo(x.GameId, x.Title, x.Seconds, x.Counting)).ToList();
-        return new SessionUpdate(started, ended, active);
+        var active = _active.Values.Where(x => x.Recording).Select(x => new ActiveSessionInfo(x.GameId, x.Title, x.Seconds, x.Counting)).ToList();
+        return new SessionUpdate(started, ended, active, endedUnrecorded);
+
+        void StartRecording(Session s)
+        {
+            s.Recording = s.Counting = true;
+            s.Seconds = s.IdleStreakCounted = 0;
+            s.LastSaved = now;
+            s.SessionId = store.AddSession(s.GameId, now, now, 0);
+            store.SetPlayingIfUnplayed(s.GameId);
+            started.Add((s.GameId, s.Title));
+        }
     }
 
     /// <summary>終了時：計測中のセッションを、すべて保存して終える</summary>
@@ -143,8 +160,15 @@ public sealed class SessionBook(ISessionStore store)
 
     private void Finish(Session s, DateTime now)
     {
+        StopRecording(s, now);
+        _active.Remove(s.GameId);
+    }
+
+    private void StopRecording(Session s, DateTime now)
+    {
+        if (!s.Recording) return;
+        s.Recording = false;
         if (s.Seconds < MinSessionSeconds) store.DeleteSession(s.SessionId);
         else store.UpdateSession(s.SessionId, now, (long)s.Seconds);
-        _active.Remove(s.GameId);
     }
 }

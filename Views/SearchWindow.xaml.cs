@@ -62,7 +62,7 @@ public partial class SearchWindow : Window
             });
             added++;
         }
-        InfoText.Text = $"{added} 件追加しました" + (skipped > 0 ? $"（登録済み {skipped} 件はスキップ）" : "") +
-                        "。実行ファイルはメイン画面の右側で設定してください。";
+        InfoText.Text = $"{added} 件追加しました" + (skipped > 0 ? $"（登録済みの {skipped} 件は追加していません）" : "") +
+                        "。実行ファイルは、「一覧」タブの詳細欄で設定してください。";
     }
 }

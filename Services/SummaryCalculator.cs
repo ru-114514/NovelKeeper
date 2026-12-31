@@ -196,6 +196,9 @@ public static class SummaryCalculator
         return step;
     }
 
+    /// <summary>計測した秒数を、批評空間の「総プレイ時間」に入れる時間単位の数にする（四捨五入。1時間に満たなくても 1）</summary>
+    public static int WholeHours(double seconds) => Math.Max(1, (int)Math.Round(seconds / 3600.0));
+
     /// <summary>時間の表示（例：2時間05分、7分、30秒）</summary>
     public static string FormatDuration(double seconds)
     {

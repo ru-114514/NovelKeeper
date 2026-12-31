@@ -143,6 +143,7 @@ public partial class MainWindow
         {
             var setting = new ColumnSetting { Key = key, Visible = !IsDefaultHidden(key) };
             // 「特例」は「状態」の隣、「登録日」は「発売日」の隣に置く
+            if (key == MarksColumn && list.FindIndex(c => c.Key == "特例") is >= 0 and var mark) { list.Insert(mark, setting); continue; } // 「印」は「特例」の前
             var anchor = key == "特例" ? "状態" : key == "登録日" ? "発売日" : null;
             if (anchor != null)
             {
@@ -179,12 +180,15 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>♡・★の列</summary>
+    private const string MarksColumn = "印";
+
     private const int ColumnOrderVersionNow = 2;
 
     /// <summary>一覧の初期の並び（先頭から）。続きの列は、画面の作りの順</summary>
     private static readonly string[] DefaultLeadingColumns =
     {
-        "タイトル", "ブランド", "起動設定", "状態", "特例", "プレイ時間", "クリア日", "発売日", "登録日", "所持", "購入予定", "購入確認", "得点", "中央値", "データ数", "購入額",
+        "タイトル", "ブランド", "起動設定", "状態", MarksColumn, "特例", "プレイ時間", "クリア日", "発売日", "登録日", "所持", "購入予定", "購入確認", "得点", "中央値", "データ数", "購入額",
     };
 
     /// <summary>列の設定を一覧に反映する</summary>

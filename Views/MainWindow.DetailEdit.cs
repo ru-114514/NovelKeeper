@@ -43,7 +43,7 @@ public partial class MainWindow
         foreach (var part in new FrameworkElement[] { DetailTitleBar, DetailScroll, DetailFooter })
             part.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
         DetailEmptyText.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var part in new UIElement[] { DetailPanel, DetailPriorityButton, PushOnSaveCheck, SaveButton, DiscardPendingButton })
+        foreach (var part in new UIElement[] { DetailPanel, DetailPriorityButton, MeasureToggle, LaunchUnmeasuredButton, StartPlayingButton, PushOnSaveCheck, SaveButton, DiscardPendingButton })
             part.IsEnabled = shown && !_detailLocked;
     }
 

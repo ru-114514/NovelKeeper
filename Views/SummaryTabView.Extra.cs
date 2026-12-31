@@ -116,7 +116,7 @@ public partial class SummaryTabView
             for (var h = 0; h < 24; h++)
             {
                 var v = cells[d, h];
-                var level = v < 1 ? 0 : v / max <= 0.25 ? 1 : v / max <= 0.5 ? 2 : v / max <= 0.75 ? 3 : 4;
+                var level = PlayCalendar.Level(v, max);
                 var tip = $"{WeekdayNames[d]}曜 {h}時台\n" + (v < 1 ? "プレイなし" : SummaryCalculator.FormatDuration(v));
                 Add(c, new Border { Width = cell - 2, Height = cell - 2, CornerRadius = new CornerRadius(3), Background = CalendarBrushes[level], ToolTip = tip },
                     left + cell * h + 1, top + cell * d + 1);

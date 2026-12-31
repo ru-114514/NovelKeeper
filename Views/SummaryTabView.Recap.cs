@@ -57,7 +57,7 @@ public partial class SummaryTabView
         streak.Children.Add(RecapLine("いまの連続", _streakNow == 0 ? "なし" : $"{_streakNow}日"));
         streak.Children.Add(RecapLine("過去最長の連続",
             _streakBest.Days == 0 ? "なし" : $"{_streakBest.Days}日（{_streakBest.Start:yyyy/M/d}〜{_streakBest.End:M/d}）"));
-        streak.Children.Add(new TextBlock { Text = "連続は、1日の合計が10分以上プレイした日が続いた数です", FontSize = 11, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
+        streak.Children.Add(new TextBlock { Text = "連続は1日に合計10分以上プレイした日が続いた日数です", FontSize = 11, Opacity = 0.65, TextWrapping = TextWrapping.Wrap });
         body.Children.Add(streak);
 
         body.Children.Add(new TextBlock { Text = "月別（直近12か月）", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 4) });

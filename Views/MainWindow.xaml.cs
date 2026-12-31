@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         _tracker = new PlayTimeTracker(_db, _cfg);
         _tracker.SessionStarted += (id, title) => Dispatcher.InvokeAsync(() => OnSessionStarted(title));
         _tracker.SessionEnded += (id, title, sec) => Dispatcher.InvokeAsync(() => OnSessionEnded(id, title, sec));
+        _tracker.UnrecordedEnded += id => Dispatcher.InvokeAsync(() => BackupSaveAfterPlay(id));
         _tracker.Ticked += list => Dispatcher.InvokeAsync(() => OnTracking(list));
         _tracker.Start();
 
@@ -96,6 +97,7 @@ public partial class MainWindow : Window
         ApplyCategoryColors();
         InitListQuery();
         InitPackageView();
+        InitMarks();
         Reload();
 
         // タブの画面（UserControl）とつなぐ。各タブの読み込みより先に
@@ -290,12 +292,13 @@ public partial class MainWindow : Window
             };
             StatusBox.IsEnabled = !(g?.IsPlayed ?? false);
         }
+        ShowMeasure(g);
         DetailSummary.Text = g == null
             ? ""
             : $"{g.Brand}\n発売日 {(string.IsNullOrEmpty(g.SellDay) ? "-" : g.SellDay)}　／　中央値 {g.Median?.ToString() ?? "-"}\n" +
               $"プレイ時間 {(g.TotalSeconds == 0 ? "-" : g.PlayTimeText)}" +
               (g.PendingReview.Count > 0
-                  ? "\n未反映の項目: " + string.Join("、", g.PendingReview.Select(PendingLabel))
+                  ? "\n未反映の項目: " + string.Join("、", g.PendingReview.Select(PendingLabel)) + (PlayedHeldText(g) is { } held ? "\n" + held : "")
                   : "");
         DetailInfo.Text = g == null
             ? ""

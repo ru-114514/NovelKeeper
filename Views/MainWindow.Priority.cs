@@ -6,7 +6,7 @@ using NovelKeeper.Services;
 namespace NovelKeeper.Views;
 
 /// <summary>
-/// 優先作品（投稿設定の「今後優先したい作品」パネルに入っている作品。一覧の「特例」列に ★優先 と出る）の付け外し。
+/// 優先作品（投稿設定の「今後優先したい作品」パネルに入っている作品。一覧の「特例」列に「優先」と出る）の付け外し。
 /// 「次の1本」「放置作品の見直し」のほか、一覧の右クリックと、詳細欄のボタンからも使える
 /// </summary>
 public partial class MainWindow
@@ -43,7 +43,7 @@ public partial class MainWindow
     /// <summary>一覧の右クリックのメニューに、その作品の優先の付け外しを足す（GameGrid_ContextMenuOpening から呼ぶ）</summary>
     private void AddPriorityMenuItem(ContextMenu menu, Game g)
     {
-        var item = new MenuItem { Header = g.IsPriority ? $"優先をやめる：{g.Title}" : $"★優先にする：{g.Title}" };
+        var item = new MenuItem { Header = g.IsPriority ? $"優先をやめる：{g.Title}" : $"優先にする：{g.Title}" };
         item.Click += (_, _) => ChangePriority([g], add: !g.IsPriority);
         menu.Items.Add(item);
         menu.Items.Add(new Separator());
@@ -58,7 +58,7 @@ public partial class MainWindow
     /// <summary>詳細欄のボタンの文字を、選んでいる作品に合わせる</summary>
     private void ShowDetailPriority(Game? g)
     {
-        DetailPriorityButton.Content = g?.IsPriority == true ? "★優先をやめる" : "★優先にする";
+        DetailPriorityButton.Content = g?.IsPriority == true ? "優先をやめる" : "優先にする";
         DetailPriorityButton.ToolTip = g?.IsPriority == true
             ? "投稿設定の「今後優先したい作品」パネルから外します"
             : $"投稿設定の「今後優先したい作品」パネルに入れます（{PostLayout.MaxPriorityGames} 本まで）";

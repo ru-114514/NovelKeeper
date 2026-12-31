@@ -48,7 +48,7 @@ public class Database : ISessionStore
     /// DB の形の版（PRAGMA user_version に入れる）。列やテーブルを足したら1つ上げて、Initialize に足す。
     /// 0 は版を入れる前の DB（古い版のアプリで作ったもの・取り込んだバックアップ）で、そのときは下の手順をすべて行う
     /// </summary>
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
 
     /// <summary>DB を今の形にする（最新の形なら何もしない。どの手順も、すでに済んでいれば何もしない）</summary>
     private void Initialize()
@@ -100,6 +100,9 @@ public class Database : ISessionStore
         AddColumnIfMissing(conn, tx, "games", "launch_error", "TEXT");  // 前回、起動できなかったファイル
         AddColumnIfMissing(conn, tx, "games", "play_memo", "TEXT");     // プレイメモ（ツールだけに保存）
         AddColumnIfMissing(conn, tx, "games", "save_dir", "TEXT");      // セーブデータの場所（控えを取るとき用）
+        AddColumnIfMissing(conn, tx, "games", "is_useful", "INTEGER NOT NULL DEFAULT 0");   // 1 = ♡ 実用性（ツールだけに保存）
+        AddColumnIfMissing(conn, tx, "games", "is_favorite", "INTEGER NOT NULL DEFAULT 0"); // 1 = ★ Favorite（ツールだけに保存）
+        AddColumnIfMissing(conn, tx, "games", "measure", "INTEGER"); // 1 = 測る、0 = 測らない、空 = プレイ済だけ測らない
         AddColumnIfMissing(conn, tx, "sessions", "manual", "INTEGER NOT NULL DEFAULT 0"); // 1 = 補正画面で追加・編集した記録
 
         // 起動するもの（1作品に複数）
@@ -170,6 +173,9 @@ public class Database : ISessionStore
                 LaunchErrorPath = Str(r["launch_error"]),
                 PlayMemo = Str(r["play_memo"]) ?? "",
                 SaveDir = Str(r["save_dir"]),
+                IsUseful = Convert.ToInt32(r["is_useful"]) != 0,
+                IsFavorite = Convert.ToInt32(r["is_favorite"]) != 0,
+                Measure = r["measure"] is DBNull ? null : Convert.ToInt32(r["measure"]) != 0,
                 Status =(GameStatus)Convert.ToInt32(r["status"]),
                 ClearDate = ParseDate(Str(r["clear_date"]), DateFormat),
                 EgsPlayed = Convert.ToInt32(r["egs_played"]) != 0,
@@ -307,6 +313,17 @@ public class Database : ISessionStore
         UpdateSyncState(conn, null, g);
     }
 
+    /// <summary>批評空間側の記録（egs_*）の値を、SQL に渡す</summary>
+    private static void AddEgsParams(SqliteCommand cmd, Game g)
+    {
+        cmd.Parameters.AddWithValue("$egsPlayed", g.EgsPlayed ? 1 : 0);
+        cmd.Parameters.AddWithValue("$egsGiveUp", g.EgsGiveUp ? 1 : 0);
+        cmd.Parameters.AddWithValue("$egsPossession", g.EgsPossession is bool pos ? (pos ? 1 : 0) : DBNull.Value);
+        cmd.Parameters.AddWithValue("$egsScore", Db(g.EgsScore));
+        cmd.Parameters.AddWithValue("$egsClear", Db(g.EgsClearDate?.ToString(DateFormat, CultureInfo.InvariantCulture)));
+        cmd.Parameters.AddWithValue("$egsSynced", Db(g.EgsSyncedAt?.ToString(DateTimeFormat, CultureInfo.InvariantCulture)));
+    }
+
     private static void UpdateSyncState(SqliteConnection conn, SqliteTransaction? tx, Game g)
     {
         using var cmd = Command(conn, tx, """
@@ -316,12 +333,7 @@ public class Database : ISessionStore
             WHERE id = $id
             """);
         cmd.Parameters.AddWithValue("$egsRegistered", Db(g.EgsRegistered?.ToString(DateFormat, CultureInfo.InvariantCulture)));
-        cmd.Parameters.AddWithValue("$egsPlayed", g.EgsPlayed ? 1 : 0);
-        cmd.Parameters.AddWithValue("$egsGiveUp", g.EgsGiveUp ? 1 : 0);
-        cmd.Parameters.AddWithValue("$egsPossession", g.EgsPossession is bool pos ? (pos ? 1 : 0) : DBNull.Value);
-        cmd.Parameters.AddWithValue("$egsScore", Db(g.EgsScore));
-        cmd.Parameters.AddWithValue("$egsClear", Db(g.EgsClearDate?.ToString(DateFormat, CultureInfo.InvariantCulture)));
-        cmd.Parameters.AddWithValue("$egsSynced", Db(g.EgsSyncedAt?.ToString(DateTimeFormat, CultureInfo.InvariantCulture)));
+        AddEgsParams(cmd, g);
         cmd.Parameters.AddWithValue("$reviewPending", string.Join(",", g.PendingReview));
         cmd.Parameters.AddWithValue("$id", g.Id);
         cmd.ExecuteNonQuery();
@@ -422,12 +434,7 @@ public class Database : ISessionStore
         cmd.Parameters.AddWithValue("$egsRegistered", Db(g.EgsRegistered?.ToString(DateFormat, CultureInfo.InvariantCulture)));
         cmd.Parameters.AddWithValue("$price", Db(g.Price));
         cmd.Parameters.AddWithValue("$runAsAdmin", g.RunAsAdmin ? 1 : 0);
-        cmd.Parameters.AddWithValue("$egsPlayed", g.EgsPlayed ? 1 : 0);
-        cmd.Parameters.AddWithValue("$egsGiveUp", g.EgsGiveUp ? 1 : 0);
-        cmd.Parameters.AddWithValue("$egsPossession", g.EgsPossession is bool pos ? (pos ? 1 : 0) : DBNull.Value);
-        cmd.Parameters.AddWithValue("$egsScore", Db(g.EgsScore));
-        cmd.Parameters.AddWithValue("$egsClear", Db(g.EgsClearDate?.ToString(DateFormat, CultureInfo.InvariantCulture)));
-        cmd.Parameters.AddWithValue("$egsSynced", Db(g.EgsSyncedAt?.ToString(DateTimeFormat, CultureInfo.InvariantCulture)));
+        AddEgsParams(cmd, g);
         cmd.Parameters.AddWithValue("$id", g.Id);
         cmd.ExecuteNonQuery();
 
@@ -449,6 +456,27 @@ public class Database : ISessionStore
         using var conn = Open();
         using var cmd = Command(conn, null, "UPDATE games SET save_dir = $path WHERE id = $id");
         cmd.Parameters.AddWithValue("$path", Db(path));
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>♡（実用性）と★（Favorite）の印を書き込む。ほかの保存・同期では書き換えない</summary>
+    public void SetMarks(long id, bool useful, bool favorite)
+    {
+        using var conn = Open();
+        using var cmd = Command(conn, null, "UPDATE games SET is_useful = $u, is_favorite = $f WHERE id = $id");
+        cmd.Parameters.AddWithValue("$u", useful ? 1 : 0);
+        cmd.Parameters.AddWithValue("$f", favorite ? 1 : 0);
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>プレイ時間を測るかの指定を書き込む（null なら指定なし）。ほかの保存・同期では書き換えない</summary>
+    public void SetMeasure(long id, bool? measure)
+    {
+        using var conn = Open();
+        using var cmd = Command(conn, null, "UPDATE games SET measure = $m WHERE id = $id");
+        cmd.Parameters.AddWithValue("$m", measure is bool m ? (m ? 1 : 0) : DBNull.Value);
         cmd.Parameters.AddWithValue("$id", id);
         cmd.ExecuteNonQuery();
     }
@@ -529,6 +557,26 @@ public class Database : ISessionStore
         cmd.Parameters.AddWithValue("$id", sessionId);
         cmd.ExecuteNonQuery();
     }
+
+    /// <summary>
+    /// その作品の、指定した記録をまとめて消す（途中で失敗したら、どれも消さない）。
+    /// setUnplayed なら、プレイ中の作品を未プレイに戻す（ほかの状態は変えない）
+    /// </summary>
+    public void ResetSessions(long gameId, IReadOnlyCollection<long> ids, bool setUnplayed) => InTransaction((conn, tx) =>
+    {
+        using var delete = Command(conn, tx, "DELETE FROM sessions WHERE id = $sid AND game_id = $id");
+        delete.Parameters.AddWithValue("$id", gameId);
+        var sid = delete.Parameters.AddWithValue("$sid", 0L);
+        foreach (var id in ids)
+        {
+            sid.Value = id;
+            delete.ExecuteNonQuery();
+        }
+        if (!setUnplayed) return;
+        using var status = Command(conn, tx, "UPDATE games SET status = 0 WHERE id = $id AND status = 1");
+        status.Parameters.AddWithValue("$id", gameId);
+        status.ExecuteNonQuery();
+    });
 
     /// <summary>1作品の記録をすべて読む（補正画面用）。新しいものが先</summary>
     public List<SessionEntry> GetGameSessions(long gameId)

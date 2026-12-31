@@ -42,7 +42,7 @@
                             <Button Content="次の1本…" Tag="&#xE8B1;" ContentTemplate="{StaticResource IconLabel}" Click="NextPick_Click"
                                     ToolTip="批評空間の中央値・POV・タグ・ジャンルで、未プレイ・プレイ中の作品を絞り込み、次に遊ぶ1本を選びます" />
                             <Button Content="放置作品の見直し…" Tag="&#xE81C;" ContentTemplate="{StaticResource IconLabel}" Click="StaleReview_Click"
-                                    ToolTip="長く遊んでいないプレイ中の作品や、手つかずの未プレイ作品を、継続・特例・中断に振り分けます" />
+                                    ToolTip="長く遊んでいないプレイ中の作品や、手つかずの未プレイ作品を、継続・優先・除外・中断に振り分けます" />
                         </StackPanel>
                         <!-- 入りきらないボタンはここから選ぶ（ほかのボタンと同じ文字の大きさ） -->
                         <Button x:Name="MoreButton" Grid.Column="3" Content="▼" Click="MoreButton_Click"
@@ -63,6 +63,24 @@
                     <WrapPanel x:Name="FilterBar" DockPanel.Dock="Top" Margin="4,0,4,2">
                         <RadioButton x:Name="OtherFilterButton" Content="その他 ▼" Style="{StaticResource FilterButton}" GroupName="ListFilter"
                                      Click="OtherFilter_Click" ToolTip="起動設定が未設定・発売前・発売後・購入前・購入確認が必要な作品に絞り込みます" />
+                        <!-- 印での絞り込み。左の絞り込みと組み合わせられる（両方オンなら、両方付いた作品だけ。MainWindow.Marks.cs） -->
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="8,6,8,6" />
+                            <ToggleButton x:Name="UsefulFilterButton" Style="{StaticResource FilterButton}" AutomationProperties.Name="実用性で絞り込む"
+                                          ToolTip="実用性の印を付けた作品だけを表示します。左の絞り込みと組み合わせられます">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xEB52;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource UsefulMark}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="UsefulFilterCount" Text="実用性" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="FavoriteFilterButton" Style="{StaticResource FilterButton}" AutomationProperties.Name="Favorite で絞り込む"
+                                          ToolTip="Favorite に入れた作品だけを表示します。左の絞り込みと組み合わせられます">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE735;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource FavoriteMark}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="FavoriteFilterCount" Text="Favorite" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </StackPanel>
                         <!-- ここから並び替え。絞り込みと見分けられるように、間をあけて線で区切る（折り返しても線が離れないように、ボタンと1組にする） -->
                         <StackPanel Orientation="Horizontal">
                             <Border Width="1" Background="{DynamicResource TextFillColorTertiaryBrush}" Margin="16,6,16,6" />
@@ -153,6 +171,17 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="状態" Binding="{Binding StatusText}" Width="85" SortMemberPath="StatusOrder" />
+                                        <!-- ♡ 実用性・★ Favorite。押すと、その場で付け外しする -->
+                                        <DataGridTemplateColumn Header="印" Width="70" SortMemberPath="MarkOrder">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Style="{StaticResource UsefulMarkButton}" Click="RowUseful_Click" />
+                                                        <Button Style="{StaticResource FavoriteMarkButton}" Click="RowFavorite_Click" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTextColumn Header="特例" Binding="{Binding MarkText}" Width="90" SortMemberPath="IsPriority" />
                                         <DataGridTextColumn Header="購入予定" Binding="{Binding PurchaseWillText}" Width="85" />
                                         <!-- 発売済みなのに所持が付いていない購入予定の作品は、セルを赤く塗る（色は MainWindow.xaml.cs の ApplyCategoryColors） -->
@@ -224,7 +253,7 @@
                                                         <Button Grid.Column="1" Content="▼" Padding="5,0" Margin="3,0,0,0" MinHeight="0" MinWidth="0"
                                                                 VerticalAlignment="Stretch" Click="RowTargetMenu_Click" Cursor="Arrow"
                                                                 IsEnabled="{Binding IsLaunchSet}"
-                                                                ToolTip="起動するファイルを選択。&#10;追加・編集は詳細欄の起動ファイル設定項目で可能。" />
+                                                                ToolTip="起動するファイルを選びます。&#10;追加・編集は、詳細欄の「起動ファイル設定」でできます。" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
@@ -275,8 +304,20 @@
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                                             <Button Content="起動" Tag="&#xE768;" ContentTemplate="{StaticResource IconLabel}" Click="Launch_Click"
                                                     Style="{DynamicResource AccentButtonStyle}" Margin="0,2,4,2" ToolTip="この作品を起動します" />
+                                            <Button x:Name="LaunchUnmeasuredButton" Content="時間測定オフで起動" Click="LaunchUnmeasured_Click"
+                                                    ToolTip="未プレイのまま、プレイ時間を記録せずに起動します。次からも記録しません。実用性の印も付きます" />
+                                            <Button x:Name="StartPlayingButton" Content="プレイ中へ移行" Click="StartPlaying_Click" Visibility="Collapsed"
+                                                    ToolTip="状態をプレイ中にして、プレイ時間の測定を始めます" />
+                                            <Button x:Name="DetailUsefulButton" Click="DetailUseful_Click" AutomationProperties.Name="実用性" ToolTip="実用性の印を付け外しします">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource UsefulIcon}" /><TextBlock Text="実用性" /></StackPanel>
+                                            </Button>
+                                            <Button x:Name="DetailFavoriteButton" Click="DetailFavorite_Click" AutomationProperties.Name="Favorite" ToolTip="Favorite に入れる・外す">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource FavoriteIcon}" /><TextBlock Text="Favorite" /></StackPanel>
+                                            </Button>
                                             <Button x:Name="DetailPriorityButton" Click="DetailPriority_Click" />
                                             <Button x:Name="DetailMemoButton" Content="プレイメモ" Click="DetailMemo_Click" />
+                                            <ToggleButton x:Name="MeasureToggle" Content="プレイ時間測定" Style="{StaticResource SwitchToggle}" Margin="8,4,4,4" Click="MeasureToggle_Click"
+                                                          ToolTip="オフの間は、起動してもプレイ時間を記録しません。未プレイの作品をオフにすると、実用性の印も付きます" />
                                         </WrapPanel>
                                     </Border>
 
@@ -328,7 +369,7 @@
                                                           AllowDrop="True" PreviewDragOver="TargetGrid_PreviewDragOver" PreviewDrop="TargetGrid_PreviewDrop"
                                                           Expanded="DetailExpander_Changed" Collapsed="DetailExpander_Changed">
                                                     <StackPanel Margin="4,4,0,0">
-                                                        <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄はダブルクリックで編集。"
+                                                        <TextBlock Text="ファイルをここにドラッグして追加できます。名前・ファイル・監視の欄は、ダブルクリックで編集できます。"
                                                                    TextWrapping="Wrap" Opacity="0.7" FontSize="11" Margin="0,0,0,2" />
                                                         <DataGrid x:Name="TargetGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                                                                   HeadersVisibility="Column" SelectionMode="Single" Height="150" Margin="0,2,0,4"
@@ -393,6 +434,8 @@
                                                               Checked="PlayedCheck_Changed" Unchecked="PlayedCheck_Changed" />
                                                     <CheckBox x:Name="PossessionCheck" Content="所持" Margin="20,0,0,0" IsThreeState="False" />
                                                 </WrapPanel>
+                                                <TextBlock x:Name="PlayedMeasureNote" TextWrapping="Wrap" FontSize="12" Opacity="0.8" Margin="0,2,0,0" Visibility="Collapsed"
+                                                           Text="プレイ済にすると、プレイ時間測定はオフになります。続けて測定する場合は、上の「プレイ時間測定」をオンにしてください。" />
                                                 <TextBlock Text="状態（プレイ済でないとき）" Margin="0,8,0,0" />
                                                 <ComboBox x:Name="StatusBox" Margin="0,2,0,0">
                                                     <ComboBoxItem Content="未プレイ" />
@@ -445,8 +488,12 @@
                                                                     ToolTip="このツールで計測したプレイ時間（時間単位に四捨五入）を入れます" />
                                                             <TextBox x:Name="TotalPlayTimeBox" />
                                                         </DockPanel>
-                                                        <Button Content="計測した記録を補正…" Click="EditPlayTime_Click" HorizontalAlignment="Left" Margin="0,4,0,0"
-                                                                ToolTip="計測し忘れた分の追加や、まちがった記録の修正・削除ができます" />
+                                                        <WrapPanel Margin="0,4,0,0">
+                                                            <Button Content="計測した記録を補正…" Click="EditPlayTime_Click" Margin="0,0,4,4"
+                                                                    ToolTip="計測し忘れた分の追加や、間違った記録の修正・削除ができます" />
+                                                            <Button x:Name="ResetPlayTimeButton" Content="時間をリセット…" Click="ResetPlayTime_Click" Margin="0,0,0,4"
+                                                                    ToolTip="プレイ時間の記録を、すべて、またはクリア日より後だけ消します（手動で追加した記録も含みます）" />
+                                                        </WrapPanel>
                                                         <TextBlock Text="面白さが分かるまでのプレイ時間（時間）" Margin="0,8,0,0" />
                                                         <TextBox x:Name="FunTimeBox" Width="100" HorizontalAlignment="Left" Margin="0,2,0,0" />
                                                         <TextBlock Text="おかずに使えた?" Margin="0,8,0,0" />

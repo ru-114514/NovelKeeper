@@ -15,7 +15,7 @@ public partial class EgsClient
     public async Task LoginAsync(string user, string password)
     {
         if (!EgsConfig.IsSet(_cfg.LoginPage))
-            throw new EgsException("egs_config.json の LoginPage が未設定です。");
+            throw new EgsException("「ログインページ」が空欄です。「批評空間連携」タブの「連携の詳細設定」を確認してください。");
 
         Logout(); // 前のログイン状態（別のIDなど）を持ち越さない
 
@@ -82,7 +82,7 @@ public partial class EgsClient
         catch (Exception ex) { Log.Warn("調査用ファイルを書けませんでした", ex); } // 書けなくても、ログイン失敗の知らせは出す
 
         throw new EgsException(
-            "ログインに失敗しました。ID・パスワード、または LoggedInMarker の設定を確認してください。\n" +
+            "ログインに失敗しました。ID とパスワードを確認してください。\n正しいのに失敗するときは、「批評空間連携」タブの「連携の詳細設定」にある「ログイン成功の目印」を確認してください。\n" +
             $"調査用ファイルを保存しました（ログインに成功すると自動で消えます）：{AppPaths.Dir}");
     }
 
@@ -90,7 +90,7 @@ public partial class EgsClient
     {
         if (LoggedIn) return;
         var cred = CredentialStore.Load()
-                   ?? throw new EgsException("ログイン情報が未設定です。「ログイン設定」から登録してください。");
+                   ?? throw new EgsException("ログイン情報が未設定です。「ログイン設定」タブで登録してください。");
         await LoginAsync(cred.User, cred.Password);
     }
 
@@ -115,7 +115,7 @@ public partial class EgsClient
         IReadOnlyDictionary<string, string?>? extra = null, bool clearScore = false)
     {
         if (!EgsConfig.IsSet(_cfg.ReviewFormUrl) || !EgsConfig.IsSet(_cfg.PlayedField))
-            throw new EgsException("egs_config.json の ReviewFormUrl / PlayedField が未設定です。");
+            throw new EgsException("「得点登録ページ」か「プレイ済の欄の名前」が空欄です。「批評空間連携」タブの「連携の詳細設定」を確認してください。");
 
         await EnsureLoginAsync();
         var url = ReviewFormUrl(egsId);

@@ -64,7 +64,7 @@ public partial class MainWindow
         foreach (var mi in TargetMenuItems(g)) menu.Items.Add(mi);
         if (menu.Items.Count == 0) return;
         menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = "追加・編集は詳細欄の起動ファイル設定項目で可能。", IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = "追加・編集は、詳細欄の「起動ファイル設定」でできます。", IsEnabled = false });
         menu.IsOpen = true;
     }
 
@@ -203,7 +203,7 @@ public partial class MainWindow
         if (Selected is not Game g) return;
         var dlg = new OpenFileDialog
         {
-            Filter = "実行ファイル・ショートカット (*.exe;*.lnk;*.url;*.bat)|*.exe;*.lnk;*.url;*.bat|すべてのファイル (*.*)|*.*",
+            Filter = LaunchFileFilter,
             Multiselect = true,
             DereferenceLinks = false, // .lnk は自分で解決する（名前を使うため）
         };
@@ -322,24 +322,27 @@ public partial class MainWindow
         if (Selected is { } g) Launch(g);
     }
 
-    private void Launch(Game g, bool once = false)
+    /// <summary>起動する。起動できたら true</summary>
+    private bool Launch(Game g, bool once = false)
     {
         try
         {
             if (!_tracker.Launch(g, once))
             {
                 StatusText.Text = $"管理者権限の確認で「いいえ」が選ばれたため、起動しませんでした：{g.Title}";
-                return;
+                return false;
             }
             MarkLaunchError(g, null);
             var admin = PlayTimeTracker.NeedsAdmin(_cfg.AlwaysRunAsAdmin, g.RunAsAdmin, once, ShortcutResolver.IsUrl(g.ExePath ?? ""));
-            StatusText.Text = $"{(admin ? "管理者権限で" : "")}起動しました：{g.Title}（ゲームが動き出すと、自動でプレイ時間の計測を始めます）";
+            StatusText.Text = $"{(admin ? "管理者権限で" : "")}起動しました：{g.Title}{(g.IsMeasured ? "（ゲームが動き出すと、自動でプレイ時間の計測を始めます）" : "（プレイ時間測定はオフです）")}";
+            return true;
         }
         catch (Exception ex)
         {
             Log.Warn("起動できませんでした", ex);
             if (PlayTimeTracker.IsLaunchError(ex)) MarkLaunchError(g, g.ExePath);
             MessageBox.Show(ex.Message, "起動できません", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
         }
     }
 

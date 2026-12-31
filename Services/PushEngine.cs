@@ -53,12 +53,36 @@ public static class PushEngine
         return keys;
     }
 
-    /// <summary>未反映の項目から、送る内容を作る。批評空間と連携していない・未反映がなければ null</summary>
+    /// <summary>
+    /// 批評空間のプレイ済を外せない理由になる、残っている項目の画面での名前（外せるなら空）。
+    /// 得点か「おかずに使えた?」の評価があると、批評空間はプレイ済を外す変更を受け付けない（評価のほうは、空欄にして送り直すと外れることを、実際の送信で確かめた）
+    /// </summary>
+    public static List<string> PlayedBlockers(Game g)
+    {
+        var list = new List<string>();
+        if (g.IsPlayed || !g.EgsPlayed) return list; // 外そうとしていない・すでに外れている
+        if (!g.PendingReview.Contains("played") && !g.PendingReview.Contains("cleardate")) return list;
+        if (g.MyScore != null) list.Add("得点");
+        if (g.Review.Okazu != null) list.Add("おかずに使えた?");
+        return list;
+    }
+
+    /// <summary>保存のときに、「おかずに使えた?」も空欄にするか聞く必要があるか（プレイ済から未プレイ・プレイ中に戻すとき）</summary>
+    /// <param name="playedPending">前にプレイ済を変えて、まだ反映できていないか</param>
+    public static bool NeedsOkazuCleared(bool wasPlayed, bool playedPending, GameStatus after, int? okazu) =>
+        okazu != null && (wasPlayed || playedPending) && after is GameStatus.Unplayed or GameStatus.Playing;
+
+    /// <summary>
+    /// 未反映の項目から、送る内容を作る。批評空間と連携していない・送るものがなければ null。
+    /// 外せないと分かっているプレイ済は送らず、未反映のまま残す（同じ失敗をくり返して、批評空間に負荷をかけないため）
+    /// </summary>
     public static PushPlan? Plan(Game g)
     {
         if (g.EgsId is not int egsId || g.PendingReview.Count == 0) return null;
 
-        var keys = g.PendingReview.ToList();
+        var held = PlayedBlockers(g).Count > 0;
+        var keys = g.PendingReview.Where(k => !(held && k is "played" or "cleardate")).ToList();
+        if (keys.Count == 0) return null;
         var pushPlayed = keys.Contains("played") || keys.Contains("cleardate");
         var pushScore = keys.Contains("score"); // 空欄にした場合は、空にして送る
         var sentPlayed = g.IsPlayed;

@@ -59,14 +59,14 @@
     </DataTemplate>
 
     <!-- 絞り込みのボタン（1つだけ選べる）。選んでいるものは、青い枠と薄い青 -->
-    <Style x:Key="FilterButton" TargetType="RadioButton">
+    <Style x:Key="FilterButton" TargetType="ToggleButton">
         <Setter Property="Margin" Value="2" />
         <Setter Property="Padding" Value="11,5" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="RadioButton">
+                <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Box" CornerRadius="4" BorderThickness="1" Padding="{TemplateBinding Padding}"
                             Background="{DynamicResource ControlFillColorDefaultBrush}"
                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
@@ -111,6 +111,128 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 印の色：♡ 実用性（赤）・★ Favorite（黄） -->
+    <SolidColorBrush x:Key="UsefulMark" Color="#F0405A" />
+    <SolidColorBrush x:Key="FavoriteMark" Color="#F5B800" />
+
+    <!-- ♡ と ★ のボタン。付いていれば色で塗り、付いていなければ薄い枠線にする（DataContext は作品） -->
+    <Style x:Key="MarkButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" CornerRadius="4" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <TextBlock x:Name="Icon" Text="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Icon" Property="RenderTransform">
+                                <Setter.Value><ScaleTransform ScaleX="1.2" ScaleY="1.2" CenterX="7.5" CenterY="7.5" /></Setter.Value>
+                            </Setter>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UsefulMarkButton" TargetType="Button" BasedOn="{StaticResource MarkButton}">
+        <Setter Property="Content" Value="&#xEB51;" />
+        <Setter Property="Opacity" Value="0.35" />
+        <Setter Property="ToolTip" Value="実用性の印を付けます" />
+        <Setter Property="AutomationProperties.Name" Value="実用性" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsUseful}" Value="True">
+                <Setter Property="Content" Value="&#xEB52;" />
+                <Setter Property="Foreground" Value="{StaticResource UsefulMark}" />
+                <Setter Property="Opacity" Value="1" />
+                <Setter Property="ToolTip" Value="実用性の印を外します" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="FavoriteMarkButton" TargetType="Button" BasedOn="{StaticResource MarkButton}">
+        <Setter Property="Content" Value="&#xE734;" />
+        <Setter Property="Opacity" Value="0.35" />
+        <Setter Property="ToolTip" Value="Favorite に入れます" />
+        <Setter Property="AutomationProperties.Name" Value="Favorite" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                <Setter Property="Content" Value="&#xE735;" />
+                <Setter Property="Foreground" Value="{StaticResource FavoriteMark}" />
+                <Setter Property="Opacity" Value="1" />
+                <Setter Property="ToolTip" Value="Favorite から外します" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 詳細欄の♡・★のボタンの中のアイコン -->
+    <Style x:Key="UsefulIcon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="Text" Value="&#xEB51;" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsUseful}" Value="True">
+                <Setter Property="Text" Value="&#xEB52;" />
+                <Setter Property="Foreground" Value="{StaticResource UsefulMark}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="FavoriteIcon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="Text" Value="&#xE734;" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                <Setter Property="Text" Value="&#xE735;" />
+                <Setter Property="Foreground" Value="{StaticResource FavoriteMark}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 横に動くスイッチ（オン・オフの文字付き） -->
+    <Style x:Key="SwitchToggle" TargetType="ToggleButton">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Border x:Name="Track" Width="38" Height="20" CornerRadius="10" BorderThickness="1" VerticalAlignment="Center"
+                                Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource TextFillColorSecondaryBrush}">
+                            <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <TextBlock x:Name="StateText" Text="オフ" VerticalAlignment="Center" Margin="6,0,0,0" MinWidth="26" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="Knob" Property="Fill" Value="White" />
+                            <Setter TargetName="StateText" Property="Text" Value="オン" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

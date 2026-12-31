@@ -54,6 +54,9 @@ public partial class PackageView : UserControl
     /// <summary>この作品の「メモ」が押された（作品は選ばない。書きかけの確認を出さずに、すぐ書けるように）</summary>
     public event Action<Game>? MemoRequested;
 
+    /// <summary>この作品の ♡・★ が押された（作品は選ばない）</summary>
+    public event Action<Game>? UsefulRequested, FavoriteRequested;
+
     /// <summary>Ctrl＋ホイール（回した量）</summary>
     public event Action<int>? WheelZoom;
 
@@ -175,6 +178,16 @@ public partial class PackageView : UserControl
     private void Memo_Click(object sender, RoutedEventArgs e)
     {
         if (GameAt(sender) is { } g) MemoRequested?.Invoke(g);
+    }
+
+    private void Useful_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameAt(sender) is { } g) UsefulRequested?.Invoke(g);
+    }
+
+    private void Favorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameAt(sender) is { } g) FavoriteRequested?.Invoke(g);
     }
 
     private void TargetMenu_Click(object sender, RoutedEventArgs e)

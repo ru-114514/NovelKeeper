@@ -135,12 +135,14 @@ public partial class MainWindow
         var other = OtherFilters.Contains(_filter);
         OtherFilterButton.Content = (other ? FilterText(_filter) : "その他") + " ▼";
         OtherFilterButton.IsChecked = other;
+        UpdateMarkFilters();
     }
 
     /// <summary>検索と絞り込みを解除して、すべての作品を読み直す</summary>
     private void ClearListQuery()
     {
         _filter = ListFilter.All;
+        UsefulFilterButton.IsChecked = FavoriteFilterButton.IsChecked = false;
         SearchBox.Clear();
         _searchTimer?.Stop();
         Reload();
@@ -158,7 +160,8 @@ public partial class MainWindow
         var exists = _allGames.Any(g => g.Id == _detailGameId);
         var trigger = reloaded ? DetailTrigger.Reload : DetailTrigger.FilterChanged;
         var keep = DetailEditRules.Decide(trigger, DetailDirty, gameExists: exists) == DetailAction.KeepEdits;
-        var items = ListQuery.Apply(_allGames, _filter, SearchBox.Text, _cfg.ShowBeforePurchase, keep ? _detailGameId : null);
+        var items = ListQuery.Apply(_allGames, _filter, SearchBox.Text, _cfg.ShowBeforePurchase, keep ? _detailGameId : null,
+            UsefulFilterButton.IsChecked == true, FavoriteFilterButton.IsChecked == true);
         var selectedId = keep ? _detailGameId : Selected?.Id;
 
         // 一覧を入れ替えると選択がいったん外れるので、その間は詳細欄を変えない（入力中の内容を消さないため）
